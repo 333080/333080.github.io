@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TheScreamPromenade — Expressionist 3D Painting</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a121b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #ffefe0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Bottom crimson loading bar */
+    #bar {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 30%;
+      z-index: 60;
+      background: linear-gradient(90deg, #d9261c, #ff6b26, #ffd23f);
+      transition: width 0.25s ease, opacity 0.4s ease;
+    }
+
+    /* Loading overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 42%, #7a211b 0%, #301729 56%, #140f1c 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.5rem, 3.5vw, 2.3rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffd573;
+      text-shadow: 0 3px 22px rgba(235, 64, 30, 0.55);
+    }
+
+    .loader-sub {
+      font-size: 0.92rem;
+      color: rgba(255, 232, 212, 0.8);
+    }
+
+    /* Subtle frame vignette in Photo mode + crimson pulse overlay during Scream */
+    #fx-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      box-shadow: inset 0 0 115px rgba(20, 8, 12, 0.62), inset 0 0 0 10px rgba(235, 130, 62, 0.35);
+      transition: opacity 0.4s ease;
+    }
+
+    body.photo-mode #fx-vignette {
+      opacity: 1;
+    }
+
+    #scream-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 13;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 200, 70, 0) 35%, rgba(230, 44, 24, 0.45) 100%);
+    }
+
+    /* Top-left telemetry HUD */
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      padding: 9px 13px;
+      border-radius: 10px;
+      background: rgba(28, 16, 20, 0.66);
+      border: 1px solid rgba(255, 174, 102, 0.25);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #ffebd6;
+      box-shadow: 0 6px 24px rgba(10, 4, 8, 0.42);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    body.hud-hidden #hud {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+
+    /* Top-right control bar */
+    #ui {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: min(520px, calc(100vw - 260px));
+      padding: 6px;
+      border-radius: 11px;
+      background: rgba(28, 16, 20, 0.64);
+      border: 1px solid rgba(255, 174, 102, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(10, 4, 8, 0.42);
+    }
+
+    .ui-ctrl {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      border: 1px solid rgba(255, 178, 112, 0.28);
+      background: rgba(58, 28, 30, 0.72);
+      color: #ffe8d2;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+    }
+
+    .ui-ctrl:hover {
+      background: rgba(88, 38, 34, 0.86);
+      border-color: rgba(255, 198, 126, 0.62);
+    }
+
+    .ui-ctrl:active {
+      transform: scale(0.96);
+    }
+
+    .ui-ctrl.active {
+      background: linear-gradient(135deg, #ff8f32, #d92d1c);
+      border-color: #ffd580;
+      color: #1f0d0c;
+    }
+
+    select.ui-ctrl {
+      padding-right: 22px;
+      background-image: linear-gradient(45deg, transparent 50%, #ffdfbe 50%), linear-gradient(135deg, #ffdfbe 50%, transparent 50%);
+      background-position: calc(100% - 12px) 52%, calc(100% - 7px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    select.ui-ctrl option {
+      background: #2b161a;
+      color: #ffebd6;
+    }
+
+    /* Bottom-right circular action buttons (Scream + Jump) */
+    #acts {
+      position: fixed;
+      right: 18px;
+      bottom: 44px;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .circle-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 198, 134, 0.55);
+      background: rgba(74, 30, 22, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #fff0dc;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(20, 6, 8, 0.45);
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease;
+    }
+
+    .circle-btn:hover {
+      background: rgba(128, 42, 24, 0.78);
+      border-color: #ffd485;
+      transform: scale(1.05);
+    }
+
+    .circle-btn:active,
+    .circle-btn.pulsing {
+      transform: scale(0.94);
+      background: linear-gradient(135deg, #ff8528, #d9261c);
+      box-shadow: 0 0 28px rgba(255, 92, 36, 0.75);
+    }
+
+    /* Bottom hint + subtle centered title */
+    #hint {
+      position: fixed;
+      left: 16px;
+      bottom: 34px;
+      z-index: 20;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(28, 16, 20, 0.62);
+      border: 1px solid rgba(255, 174, 102, 0.2);
+      backdrop-filter: blur(8px);
+      font-size: 11.5px;
+      color: rgba(255, 236, 216, 0.86);
+      transition: opacity 0.3s ease;
+    }
+
+    body.photo-mode #hint {
+      opacity: 0.25;
+    }
+
+    #ttl {
+      position: fixed;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 18;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      color: rgba(255, 232, 208, 0.68);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+
+    @media (max-width: 720px) {
+      #hud {
+        top: 60px;
+        font-size: 10.5px;
+        padding: 7px 9px;
+      }
+      #ui {
+        max-width: calc(100vw - 24px);
+        gap: 4px;
+        padding: 4px;
+      }
+      .ui-ctrl {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      #hint {
+        display: none;
+      }
+      .circle-btn {
+        width: 56px;
+        height: 56px;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="fx-vignette"></div>
+  <div id="scream-flash"></div>
+  <div id="bar"></div>
+
+  <div id="loader">
+    <div class="loader-title">The Scream Promenade</div>
+    <div class="loader-sub">Painting Oslo Fjord, flaming sky ribbons &amp; boardwalk…</div>
+  </div>
+
+  <div id="hud" aria-live="polite">
+    <div id="hud-fps">FPS 60</div>
+    <div id="hud-strokes">strokes —</div>
+    <div id="hud-tier">tier Auto · scale 1.00</div>
+    <div id="hud-phys">physics: built-in · Expressionist</div>
+    <div id="hud-mode">mode promenade</div>
+  </div>
+
+  <div id="ui">
+    <select id="tier" class="ui-ctrl" aria-label="Quality tier">
+      <option value="Auto" selected>Auto</option>
+      <option value="Ultra">Ultra</option>
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Mobile">Mobile</option>
+    </select>
+    <button id="bT" class="ui-ctrl" type="button">Tour (T)</button>
+    <button id="bP" class="ui-ctrl" type="button">Photo (P)</button>
+    <button id="bH" class="ui-ctrl active" type="button">HUD (H)</button>
+    <button id="bS" class="ui-ctrl" type="button">Scream (E)</button>
+  </div>
+
+  <div id="acts">
+    <button id="bSc" class="circle-btn" type="button">Scream</button>
+    <button id="bJ" class="circle-btn" type="button">Jump</button>
+  </div>
+
+  <div id="hint">
+    WASD walk · Shift hurry · Space jump · E scream · drag look · wheel zoom · T tour · P photo
+  </div>
+
+  <div id="ttl">TheScreamPromenade</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // -------------------------------------------------------------------------
+    // Deterministic PRNG & Math Utilities
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(18931012); // Year Edvard Munch painted The Scream (Skrik)
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+    function angleDiff(a, b) {
+      let d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    const tmpColor = new THREE.Color();
+    function varyColor(hex, hJ = 0.02, sJ = 0.08, lJ = 0.07) {
+      tmpColor.setHex(hex);
+      const hsl = { h: 0, s: 0, l: 0 };
+      tmpColor.getHSL(hsl);
+      const out = new THREE.Color();
+      out.setHSL(
+        (hsl.h + (rand() - 0.5) * 2 * hJ + 1) % 1,
+        clamp(hsl.s + (rand() - 0.5) * 2 * sJ, 0.02, 0.99),
+        clamp(hsl.l + (rand() - 0.5) * 2 * lJ, 0.03, 0.96)
+      );
+      return out;
+    }
+
+    // -------------------------------------------------------------------------
+    // World Geometry Constants (Promenade along Z, Hill on -X, Fjord on +X)
+    // -------------------------------------------------------------------------
+    const DECK_Y = 5.4;
+    const WATER_Y = 0.0;
+    const BRIDGE_HALF_W = 2.65; // Boardwalk spans x in [-2.65, +2.65]
+    const BRIDGE_MIN_Z = -68;
+    const BRIDGE_MAX_Z = 78;
+
+    function hillsideHeight(x, z) {
+      // Gently curving dark Ekeberg slope rising organically beside the boardwalk (x < -3.0)
+      if (x >= -2.9) return WATER_Y - 1.5;
+      const d = -(x + 2.9);
+      const slope = Math.pow(d, 0.88) * 0.42;
+      const undul =
+        2.6 * Math.sin(z * 0.036 + 0.6) +
+        1.8 * Math.cos(d * 0.075 - z * 0.025) +
+        0.9 * Math.sin(d * 0.13 + z * 0.06);
+      const ridge = 4.2 + slope + undul * smoothstep(2, 18, d);
+      return Math.max(WATER_Y + 0.5, ridge);
+    }
+
+    function farShoreHeight(x, z) {
+      // Smoothly tapered distant dark fjord headland curving across the horizon (no sharp cliff edges!)
+      const edgeFade = smoothstep(14, 52, x);
+      const backFade = smoothstep(55, 130, z);
+      const sideFade = smoothstep(42, 125, x);
+      const h = (sideFade * 15 + backFade * 16) * edgeFade;
+      const wave = 3.6 * Math.sin(x * 0.032 + z * 0.022) + 2.0 * Math.cos(x * 0.065 - z * 0.038);
+      return Math.max(WATER_Y - 0.5, h + wave * edgeFade * Math.max(sideFade, backFade));
+    }
+
+    // -------------------------------------------------------------------------
+    // Bold Expressionist Oil-Pastel / Brushstroke Texture
+    // -------------------------------------------------------------------------
+    function createMunchBrushTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 64);
+
+      const grad = ctx.createLinearGradient(3, 0, 125, 0);
+      grad.addColorStop(0.0, 'rgba(195,195,195,0.0)');
+      grad.addColorStop(0.1, 'rgba(235,235,235,0.92)');
+      grad.addColorStop(0.5, 'rgba(252,252,252,1.0)');
+      grad.addColorStop(0.9, 'rgba(228,228,228,0.88)');
+      grad.addColorStop(1.0, 'rgba(180,180,180,0.0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(7, 9, 114, 46, [7, 11, 8, 10]);
+      ctx.fill();
+
+      // Expressive striated tempera/oil pastel grooves
+      for (let i = 0; i < 46; i++) {
+        const y = 7 + (i / 45) * 50 + (rand() - 0.5) * 1.6;
+        const x0 = 2 + rand() * 14;
+        const x1 = 126 - rand() * 14;
+        const v = i % 3 === 0 ? 255 : Math.floor(125 + rand() * 115);
+        const a = 0.36 + rand() * 0.58;
+        ctx.strokeStyle = `rgba(${v},${v},${v},${a.toFixed(2)})`;
+        ctx.lineWidth = 1.0 + rand() * 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.quadraticCurveTo((x0 + x1) * 0.5, y + (rand() - 0.5) * 2.8, x1, y + (rand() - 0.5) * 1.8);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // -------------------------------------------------------------------------
+    // Three.js Renderer, Scene, Camera & Expressionist Ripple Shader
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x211524);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 520);
+
+    const SUN_DIR = new THREE.Vector3(0.32, 0.18, 0.93).normalize();
+    const brushTexture = createMunchBrushTexture();
+
+    // Shared uniforms including live Scream Shockwave pulse!
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: SUN_DIR.clone() },
+      uBrushTex: { value: brushTexture },
+      uScreamPulse: { value: 0 },
+      uScreamPhase: { value: 0 },
+      uScreamOrigin: { value: new THREE.Vector3(0, DECK_Y + 1.5, 0) },
+      uFogNear: { value: 52.0 },
+      uFogFar: { value: 255.0 },
+      uFogFire: { value: new THREE.Color(0xe8612c) },
+      uFogDusk: { value: new THREE.Color(0x5b3b6e) }
+    };
+
+    function createMunchMaterial({ isSky = false, fogScale = 1.0 } = {}) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uSunDir: sharedUniforms.uSunDir,
+          uBrushTex: sharedUniforms.uBrushTex,
+          uScreamPulse: sharedUniforms.uScreamPulse,
+          uScreamPhase: sharedUniforms.uScreamPhase,
+          uScreamOrigin: sharedUniforms.uScreamOrigin,
+          uFogNear: sharedUniforms.uFogNear,
+          uFogFar: sharedUniforms.uFogFar,
+          uFogFire: sharedUniforms.uFogFire,
+          uFogDusk: sharedUniforms.uFogDusk,
+          uIsSky: { value: isSky ? 1.0 : 0.0 },
+          uFogScale: { value: fogScale }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aWave;
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNormal;
+          varying float vWave;
+          varying float vRingGlow;
+
+          uniform float uTime;
+          uniform float uIsSky;
+          uniform float uScreamPulse;
+          uniform float uScreamPhase;
+          uniform vec3 uScreamOrigin;
+
+          void main() {
+            vUv = uv;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            vWave = aWave;
+            vRingGlow = 0.0;
+
+            vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vec3 origin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+
+            if (aWave > 0.001) {
+              // Swaying reeds, cloak hem, or undulating Munch sky ribbons
+              float ph = origin.z * 0.12 + origin.x * 0.14 + uTime * (1.8 + uScreamPulse * 3.2);
+              float tip = uIsSky > 0.5 ? 1.0 : smoothstep(0.0, 1.0, uv.y);
+              float amp = (uIsSky > 0.5 ? (1.1 + uScreamPulse * 3.5) : (0.18 + uScreamPulse * 0.28)) * aWave * tip;
+              worldPos.y += sin(ph) * amp * (uIsSky > 0.5 ? 1.0 : 0.25);
+              worldPos.x += cos(ph * 0.85) * amp * (uIsSky > 0.5 ? 0.45 : 1.0);
+            } else if (aWave < -0.001) {
+              // Swirling Oslo Fjord water & fiery sunset reflections
+              float wp = origin.x * 0.18 + origin.z * 0.16 + uTime * (1.9 + uScreamPulse * 2.5);
+              float amp = (-aWave) * (0.28 + uScreamPulse * 0.65);
+              worldPos.x += sin(wp) * amp;
+              worldPos.y += cos(wp * 1.4) * 0.09 * (1.0 + uScreamPulse * 1.8);
+            }
+
+            // Concentric painted Scream shockwave rippling outward across the world!
+            if (uScreamPulse > 0.005) {
+              float d = length(origin - uScreamOrigin);
+              float waveFront = uScreamPhase * 75.0;
+              float ring = exp(-pow((d - waveFront) * 0.16, 2.0)) * uScreamPulse;
+              vRingGlow = ring;
+              if (uIsSky < 0.5 && d > 1.2) {
+                vec3 dirOut = normalize(origin - uScreamOrigin);
+                worldPos.xyz += dirOut * ring * 0.42;
+                worldPos.y += sin(d * 0.8 - uScreamPhase * 18.0) * ring * 0.26;
+              }
+            }
+
+            mat3 normalMat = mat3(modelMatrix) * mat3(instanceMatrix);
+            vWorldNormal = normalize(normalMat * normal);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uBrushTex;
+          uniform vec3 uSunDir;
+          uniform float uTime;
+          uniform float uFogNear;
+          uniform float uFogFar;
+          uniform vec3 uFogFire;
+          uniform vec3 uFogDusk;
+          uniform float uIsSky;
+          uniform float uFogScale;
+          uniform float uScreamPulse;
+
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNormal;
+          varying float vWave;
+          varying float vRingGlow;
+
+          void main() {
+            vec4 tex = texture2D(uBrushTex, vUv);
+            if (tex.a < 0.26) discard;
+
+            float ridge = mix(0.78, 1.20, tex.r);
+            vec3 col = vColor * ridge;
+
+            vec3 viewDir = normalize(vWorldPos - cameraPosition);
+
+            if (uIsSky < 0.5) {
+              vec3 n = normalize(vWorldNormal);
+              if (!gl_FrontFacing) n = -n;
+              float sunDot = dot(n, uSunDir);
+              float sunLight = smoothstep(-0.35, 0.85, sunDot);
+              vec3 fireLit = vec3(1.20, 0.96, 0.78);
+              vec3 indigoShadow = vec3(0.62, 0.64, 0.88);
+              col *= mix(indigoShadow, fireLit, sunLight * 0.7 + 0.3);
+
+              // Shimmer on fiery fjord reflections
+              if (vWave < -0.001) {
+                float spark = 0.5 + 0.5 * sin(vWorldPos.z * 0.7 + uTime * 2.8 + vWorldPos.x * 0.4);
+                col += vec3(0.32, 0.14, 0.04) * pow(spark, 3.0) * (-vWave) * 0.5;
+              }
+
+              // Atmospheric fiery sunset mist over distant fjord
+              float dist = length(vWorldPos - cameraPosition);
+              float fogF = smoothstep(uFogNear, uFogFar, dist) * 0.76 * uFogScale;
+              float align = pow(clamp(dot(viewDir, uSunDir) * 0.5 + 0.5, 0.0, 1.0), 1.8);
+              col = mix(col, mix(uFogDusk, uFogFire, align), fogF);
+            } else {
+              // Sky intensifies with blood-orange heat during a Scream!
+              col += vec3(0.32, 0.08, 0.02) * uScreamPulse * 0.65;
+            }
+
+            // Painted shockwave incandescent rim
+            if (vRingGlow > 0.01) {
+              col += vec3(1.0, 0.42, 0.14) * vRingGlow * 0.72;
+            }
+
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        transparent: false,
+        toneMapped: true
+      });
+    }
+
+    const worldMat = createMunchMaterial({ isSky: false, fogScale: 1.0 });
+    const figMat = createMunchMaterial({ isSky: false, fogScale: 0.3 });
+    const skyMat = createMunchMaterial({ isSky: true, fogScale: 0.0 });
+    const dabGeo = new THREE.PlaneGeometry(1, 1);
+
+    const UP = new THREE.Vector3(0, 1, 0);
+    const _q1 = new THREE.Quaternion();
+    const _q2 = new THREE.Quaternion();
+    const _eul = new THREE.Euler();
+
+    function quatSurface(normal, yaw, tilt = 0) {
+      _q1.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2 + tilt);
+      _q2.setFromAxisAngle(UP, yaw);
+      _q2.multiply(_q1);
+      return new THREE.Quaternion().setFromUnitVectors(UP, normal).multiply(_q2);
+    }
+
+    function quatUpright(yaw, pitch = 0, roll = 0) {
+      _eul.set(pitch, yaw, roll, 'YXZ');
+      return new THREE.Quaternion().setFromEuler(_eul);
+    }
+
+    class DabBatch {
+      constructor() {
+        this.matrices = [];
+        this.colors = [];
+        this.waves = [];
+      }
+      add(pos, quat, sx, sy, color, wave = 0) {
+        const m = new THREE.Matrix4();
+        m.compose(pos, quat, new THREE.Vector3(sx, sy, 1));
+        this.matrices.push(m);
+        this.colors.push(color.r, color.g, color.b);
+        this.waves.push(wave);
+      }
+      build(material) {
+        const count = this.matrices.length;
+        const geo = dabGeo.clone();
+        geo.setAttribute('aWave', new THREE.InstancedBufferAttribute(new Float32Array(this.waves), 1));
+        const mesh = new THREE.InstancedMesh(geo, material, count);
+        const c = new THREE.Color();
+        for (let i = 0; i < count; i++) {
+          mesh.setMatrixAt(i, this.matrices[i]);
+          c.setRGB(this.colors[i * 3], this.colors[i * 3 + 1], this.colors[i * 3 + 2]);
+          mesh.setColorAt(i, c);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.frustumCulled = false;
+        return mesh;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // World Building (Blazing Munch Sky, Boardwalk, Fjord, Ekeberg Hill, Boats)
+    // -------------------------------------------------------------------------
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const sailboats = [];
+    const distantWalkers = [];
+    let totalStrokes = 0;
+    let figureStrokes = 0;
+    let currentTier = 'Auto';
+
+    function detectAutoDensity() {
+      const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      const cores = navigator.hardwareConcurrency || 4;
+      if (mobile) return 0.48;
+      if (cores >= 8) return 1.0;
+      if (cores >= 4) return 0.8;
+      return 0.6;
+    }
+
+    function densityForTier(tier) {
+      if (tier === 'Ultra') return 1.28;
+      if (tier === 'High') return 1.0;
+      if (tier === 'Medium') return 0.7;
+      if (tier === 'Mobile') return 0.44;
+      return detectAutoDensity();
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children.pop();
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material && obj.material !== worldMat && obj.material !== figMat && obj.material !== skyMat) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      }
+    }
+
+    function buildUnderpaintingMeshes() {
+      // 1. Solid dark boardwalk timber base under deck strokes
+      const deckLen = BRIDGE_MAX_Z - BRIDGE_MIN_Z;
+      const deckGeo = new THREE.BoxGeometry(BRIDGE_HALF_W * 2 + 0.2, 0.35, deckLen);
+      const deckMesh = new THREE.Mesh(deckGeo, new THREE.MeshBasicMaterial({ color: 0x5c3018 }));
+      deckMesh.position.set(0, DECK_Y - 0.22, (BRIDGE_MIN_Z + BRIDGE_MAX_Z) * 0.5);
+      worldGroup.add(deckMesh);
+
+      // 2. Deep fjord water base plane
+      const waterGeo = new THREE.PlaneGeometry(420, 420);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshBasicMaterial({ color: 0x1e2c4a }));
+      waterMesh.position.set(70, WATER_Y - 0.08, 10);
+      worldGroup.add(waterMesh);
+
+      // 3. Steep left Ekeberg hill underpainting mesh (no gaps!)
+      const hGeo = new THREE.PlaneGeometry(95, 220, 42, 64);
+      hGeo.rotateX(-Math.PI / 2);
+      const pos = hGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const wx = pos.getX(i) - 50.4;
+        const wz = pos.getZ(i) + 6;
+        pos.setX(i, wx);
+        pos.setZ(i, wz);
+        pos.setY(i, hillsideHeight(wx, wz) - 0.22);
+      }
+      hGeo.computeVertexNormals();
+      worldGroup.add(new THREE.Mesh(hGeo, new THREE.MeshBasicMaterial({ color: 0x1d3b2b })));
+
+      // 4. Distant dark fjord horizon shore
+      const farGeo = new THREE.PlaneGeometry(240, 260, 36, 36);
+      farGeo.rotateX(-Math.PI / 2);
+      const fPos = farGeo.attributes.position;
+      for (let i = 0; i < fPos.count; i++) {
+        const wx = fPos.getX(i) + 120;
+        const wz = fPos.getZ(i) + 75;
+        fPos.setX(i, wx);
+        fPos.setZ(i, wz);
+        fPos.setY(i, farShoreHeight(wx, wz) - 0.25);
+      }
+      worldGroup.add(new THREE.Mesh(farGeo, new THREE.MeshBasicMaterial({ color: 0x262847 })));
+    }
+
+    function buildMunchSky(density) {
+      // Undulating blood-red, fiery-orange, sulfur-yellow & lavender sky underpainting dome
+      const domeGeo = new THREE.SphereGeometry(350, 40, 28);
+      const domeMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uScreamPulse: sharedUniforms.uScreamPulse },
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uScreamPulse;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float az = atan(d.x, d.z);
+            float wave = 0.055 * sin(az * 3.0 + uTime * 0.25) + 0.03 * cos(az * 5.0 - uTime * 0.18);
+            float h = clamp(d.y + wave, -0.05, 1.0);
+
+            // Signature Munch horizontal undulating sky bands:
+            // Lavender-rose horizon -> flaming tangerine -> blood crimson -> golden-yellow upper wave
+            vec3 cLav    = vec3(0.76, 0.56, 0.72);
+            vec3 cOrange = vec3(0.98, 0.45, 0.10);
+            vec3 cRed    = vec3(0.88, 0.11, 0.08);
+            vec3 cYellow = vec3(0.98, 0.80, 0.22);
+            vec3 cZenith = vec3(0.76, 0.22, 0.16);
+
+            vec3 col = mix(cLav, cOrange, smoothstep(0.05, 0.15, h));
+            col = mix(col, cRed, smoothstep(0.24, 0.34, h));
+            col = mix(col, cYellow, smoothstep(0.46, 0.58, h));
+            col = mix(col, cZenith, smoothstep(0.68, 0.92, h));
+
+            col += vec3(0.24, 0.06, 0.02) * uScreamPulse;
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+        side: THREE.BackSide,
+        depthWrite: false,
+        toneMapped: true
+      });
+      worldGroup.add(new THREE.Mesh(domeGeo, domeMat));
+
+      // Dense, bold undulating painted Munch sky ribbon brushstrokes!
+      const batch = new DabBatch();
+      const skyR = 305;
+      const rings = Math.round(42 * Math.sqrt(density));
+      const baseSteps = Math.round(92 * Math.sqrt(density));
+
+      const bandLav = [0xc98eb8, 0xb57eb0, 0xdba3c4, 0x9e7ab5];
+      const bandOrg = [0xff6b14, 0xf7821b, 0xeb5612, 0xff9d2e];
+      const bandRed = [0xe01b14, 0xc71412, 0xf23018, 0xad1214];
+      const bandYel = [0xffd233, 0xf7b928, 0xffe45e, 0xf29f24];
+
+      for (let r = 0; r < rings; r++) {
+        const elevT = r / (rings - 1);
+        const elev = lerp(-0.02, Math.PI * 0.47, elevT);
+        const rr = Math.cos(elev) * skyR;
+        const baseY = Math.sin(elev) * skyR;
+        const steps = Math.max(14, Math.round(baseSteps * Math.cos(elev)));
+
+        for (let s = 0; s < steps; s++) {
+          const az = (s / steps) * Math.PI * 2 + (rand() - 0.5) * 0.05;
+          const x = Math.cos(az) * rr;
+          const z = Math.sin(az) * rr;
+          const undul = 0.055 * Math.sin(az * 3.0) + 0.03 * Math.cos(az * 5.0);
+          const h = Math.sin(elev) + undul;
+
+          let hex;
+          if (h < 0.13) hex = pick(bandLav);
+          else if (h < 0.29) hex = pick(bandOrg);
+          else if (h < 0.49) hex = pick(bandRed);
+          else if (h < 0.66) hex = pick(bandYel);
+          else hex = rand() < 0.55 ? pick(bandRed) : pick(bandOrg);
+
+          const col = varyColor(hex, 0.02, 0.08, 0.07);
+          const mL = new THREE.Matrix4().lookAt(new THREE.Vector3(x, baseY, z), new THREE.Vector3(0, 0, 0), UP);
+          const q = new THREE.Quaternion().setFromRotationMatrix(mL);
+          const slopeTilt = 0.24 * Math.cos(az * 3.0) + (rand() - 0.5) * 0.16;
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), slopeTilt));
+
+          const sx = (26 + rand() * 22) * (1.22 - elevT * 0.32);
+          const sy = 4.5 + rand() * 4.2;
+          batch.add(new THREE.Vector3(x, baseY, z), q, sx, sy, col, 0.65);
+        }
+      }
+
+      worldGroup.add(batch.build(skyMat));
+      return batch.matrices.length;
+    }
+
+    function buildPromenadeFjordAndHills(density) {
+      const batch = new DabBatch();
+
+      // 1. Wooden Promenade Boardwalk Planks (warm burnt-orange/ochre alternating expressionist bands)
+      const plankDabs = Math.round(13500 * density);
+      const plankWarm = [0xc96a30, 0xde823c, 0xb55726, 0x9c4622, 0xe8994d];
+      const plankShadow = [0x6e3622, 0x572a1d, 0x804026];
+
+      for (let i = 0; i < plankDabs; i++) {
+        const z = lerp(BRIDGE_MIN_Z, BRIDGE_MAX_Z, rand());
+        const x = (rand() - 0.5) * (BRIDGE_HALF_W * 2);
+        // Subtle expressionist alternating warm/shadow bands across the bridge
+        const band = Math.sin(z * 0.45);
+        const col = varyColor(band > -0.2 ? pick(plankWarm) : pick(plankShadow), 0.02, 0.08, 0.07);
+        const q = quatSurface(UP, (rand() < 0.78 ? 0 : Math.PI * 0.5) + (rand() - 0.5) * 0.18, 0);
+        batch.add(new THREE.Vector3(x, DECK_Y + 0.02 + rand() * 0.03, z), q, 0.95 + rand() * 0.95, 0.34 + rand() * 0.28, col, 0.0);
+      }
+
+      // 2. Promenade Double Timber Railings & Sturdy Vertical Posts + Support Pilings down into fjord
+      const postCols = [0x5c2e1c, 0x733a22, 0x452217, 0x8a4829];
+      const railCols = [0x8c4724, 0xa8592c, 0x6b351e, 0xc26e36];
+
+      for (const side of [-1, 1]) {
+        const rx = side * (BRIDGE_HALF_W + 0.04);
+        // Vertical posts every 3.4m
+        for (let z = BRIDGE_MIN_Z; z <= BRIDGE_MAX_Z; z += 3.4) {
+          // Upper railing post
+          for (let k = 0; k < 10; k++) {
+            const y = DECK_Y + (k / 9) * 1.38;
+            batch.add(
+              new THREE.Vector3(rx + (rand() - 0.5) * 0.08, y, z + (rand() - 0.5) * 0.08),
+              quatUpright(rand() * Math.PI),
+              0.24,
+              0.38,
+              varyColor(pick(postCols), 0.02, 0.06, 0.06),
+              0.0
+            );
+          }
+          // Support pilings extending down toward fjord on the right (+1) side
+          if (side === 1) {
+            for (let k = 0; k < 12; k++) {
+              const y = lerp(WATER_Y, DECK_Y - 0.1, k / 11);
+              batch.add(
+                new THREE.Vector3(rx - 0.12, y, z),
+                quatUpright(rand() * Math.PI),
+                0.28,
+                0.65,
+                varyColor(pick([0x3b221a, 0x4f2c1f, 0x2c1b18]), 0.02, 0.06, 0.06),
+                0.0
+              );
+            }
+          }
+        }
+
+        // Three continuous horizontal wooden rails running the full length of the promenade
+        for (const railY of [DECK_Y + 0.42, DECK_Y + 0.88, DECK_Y + 1.28]) {
+          const steps = Math.round(280 * density);
+          for (let i = 0; i < steps; i++) {
+            const z = lerp(BRIDGE_MIN_Z, BRIDGE_MAX_Z, i / steps) + (rand() - 0.5) * 0.4;
+            const col = varyColor(pick(railCols), 0.02, 0.08, 0.07);
+            batch.add(
+              new THREE.Vector3(rx + (rand() - 0.5) * 0.06, railY + (rand() - 0.5) * 0.06, z),
+              quatUpright(Math.PI * 0.5 + (rand() - 0.5) * 0.14),
+              1.15 + rand() * 0.65,
+              0.22 + rand() * 0.1,
+              col,
+              0.0
+            );
+          }
+        }
+      }
+
+      // 3. Swirling Oslo Fjord Water & Blazing Fiery Sunset Reflection Channel
+      const fjordDabs = Math.round(30000 * density);
+      const fjordDeep = [0x1c2b4f, 0x263b66, 0x16223d, 0x354d7a, 0x294661];
+      const fjordTeal = [0x2a5469, 0x3d6b7a, 0x4b5f87];
+      const fireReflect = [0xff5a12, 0xe83b12, 0xff841c, 0xc72612, 0xffa62b];
+
+      for (let i = 0; i < fjordDabs; i++) {
+        // Dedicate 45% of water strokes right along the near fjord beside the boardwalk pilings (no dark gap!)
+        const nearBand = i < fjordDabs * 0.45;
+        const x = nearBand ? 1.8 + rand() * 28 : 14 + Math.pow(rand(), 1.35) * 135;
+        const z = nearBand ? lerp(-75, 95, rand()) : lerp(-90, 145, rand());
+
+        // Blazing fiery orange/crimson sunset reflection sweeps right along the railing & out across the fjord
+        const curveCenter = 7.5 + 5.5 * Math.sin(z * 0.045 + 0.4) + smoothstep(-25, 85, z) * 9;
+        const fireBand = Math.exp(-Math.pow((x - curveCenter) / 11.5, 2));
+        const isFire = rand() < fireBand * 0.88;
+
+        const col = varyColor(
+          isFire ? pick(fireReflect) : rand() < 0.72 ? pick(fjordDeep) : pick(fjordTeal),
+          0.025,
+          0.09,
+          0.07
+        );
+
+        const flowYaw = 0.22 * Math.sin(z * 0.05 + x * 0.04) + (isFire ? 0.08 : 0.42 * Math.cos(x * 0.06));
+        const q = quatSurface(UP, flowYaw + (rand() - 0.5) * 0.22, 0);
+        const sx = nearBand ? 1.5 + rand() * 2.0 : 1.8 + rand() * 2.8;
+        const sy = nearBand ? 0.42 + rand() * 0.42 : 0.44 + rand() * 0.52;
+        batch.add(new THREE.Vector3(x, WATER_Y + 0.03 + rand() * 0.03, z), q, sx, sy, col, -(0.55 + rand() * 0.55));
+      }
+
+      // 4. Steep Ekeberg Hillside + Airy Expressionist Reeds + Coastal Norwegian Cabins
+      const hillDabs = Math.round(22000 * density);
+      const hillDark = [0x1c3d2d, 0x264d36, 0x172f29, 0x335e3d, 0x45693d];
+      const hillGold = [0x6e7d3b, 0x8f8c3e, 0x526e3a];
+
+      for (let i = 0; i < hillDabs; i++) {
+        const x = -3.1 - Math.pow(rand(), 1.2) * 86;
+        const z = lerp(-85, 115, rand());
+        const y = hillsideHeight(x, z);
+        const isLit = rand() < 0.26;
+        const col = varyColor(isLit ? pick(hillGold) : pick(hillDark), 0.025, 0.08, 0.07);
+        const q = quatUpright(Math.PI * 0.5 + (rand() - 0.5) * 0.7, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.4);
+        batch.add(new THREE.Vector3(x, y + 0.15, z), q, 1.8 + rand() * 2.4, 0.8 + rand() * 1.1, col, 0.0);
+      }
+
+      // Airy upright yellow-green reeds & tall grass beside the boardwalk railing (leaves slope & cabins visible!)
+      const reedDabs = Math.round(6500 * density);
+      const reedCols = [0x3b6e35, 0x5c8c38, 0x8ea63c, 0x2a5230, 0xb8ad42, 0x4a7836];
+      for (let i = 0; i < reedDabs; i++) {
+        const x = -2.95 - Math.pow(rand(), 1.3) * 14;
+        const z = lerp(BRIDGE_MIN_Z, BRIDGE_MAX_Z, rand());
+        const y = hillsideHeight(x, z);
+        const sy = 0.65 + rand() * 1.1;
+        const sx = 0.11 + rand() * 0.12;
+        const q = quatUpright(rand() * Math.PI * 2, (rand() - 0.5) * 0.35, (rand() - 0.5) * 0.25);
+        batch.add(new THREE.Vector3(x, y + sy * 0.42, z), q, sx, sy, varyColor(pick(reedCols), 0.025, 0.08, 0.07), 0.65);
+      }
+
+      // Coastal Norwegian wooden hillside cabins perched visibly on the slope
+      const cabins = [
+        { x: -11, z: 14, col: 0xb83628 },
+        { x: -16, z: 28, col: 0xd9953c },
+        { x: -13, z: 42, col: 0x9e3226 },
+        { x: -20, z: 56, col: 0xc98a38 }
+      ];
+      for (const cb of cabins) {
+        const cy = hillsideHeight(cb.x, cb.z);
+        for (let k = 0; k < Math.round(60 * density); k++) {
+          const isRoof = k > 38 * density;
+          const p = new THREE.Vector3(
+            cb.x + (rand() - 0.5) * 4.2,
+            cy + (isRoof ? 2.5 + rand() * 1.4 : rand() * 2.5),
+            cb.z + (rand() - 0.5) * 3.8
+          );
+          batch.add(p, quatUpright(rand() * Math.PI), 1.2, 0.75, varyColor(isRoof ? 0x241d26 : cb.col), 0.0);
+        }
+      }
+
+      // 5. Distant Dark Blue-Violet Fjord Horizon Headlands
+      const farDabs = Math.round(4500 * density);
+      const farCols = [0x2a2e52, 0x3b355e, 0x1f2542, 0x4f3d66];
+      for (let i = 0; i < farDabs; i++) {
+        const x = lerp(18, 220, rand());
+        const z = lerp(55, 195, rand());
+        const y = farShoreHeight(x, z);
+        if (y < WATER_Y + 0.2) continue;
+        batch.add(
+          new THREE.Vector3(x, y + 0.4, z),
+          quatUpright(rand() * Math.PI),
+          5.5 + rand() * 6.0,
+          2.6 + rand() * 3.0,
+          varyColor(pick(farCols), 0.02, 0.07, 0.06),
+          0.0
+        );
+      }
+
+      worldGroup.add(batch.build(worldMat));
+
+      // 6. Two Tiny Painted Sailboats Gliding Out on the Dark Fjord
+      sailboats.length = 0;
+      const boatSpecs = [
+        { x: 28, z: 36, speed: 0.55, sailHex: 0xffb3a6 },
+        { x: 46, z: 54, speed: -0.42, sailHex: 0xffd2a8 }
+      ];
+      for (const spec of boatSpecs) {
+        const bGroup = new THREE.Group();
+        const bBatch = new DabBatch();
+        // Dark wooden hull
+        for (let i = 0; i < 24; i++) {
+          bBatch.add(
+            new THREE.Vector3((rand() - 0.5) * 0.9, 0.15 + rand() * 0.3, (rand() - 0.5) * 2.6),
+            quatUpright(rand() * Math.PI),
+            0.55,
+            0.25,
+            varyColor(0x261d24),
+            0.0
+          );
+        }
+        // Luminous coral/cream triangular sail
+        for (let i = 0; i < 42; i++) {
+          const hFrac = rand();
+          const w = (1.0 - hFrac) * 1.45;
+          bBatch.add(
+            new THREE.Vector3((rand() - 0.5) * 0.15, 0.55 + hFrac * 3.1, (rand() - 0.4) * w),
+            quatUpright(Math.PI * 0.5 + (rand() - 0.5) * 0.2),
+            0.65,
+            0.42,
+            varyColor(spec.sailHex, 0.02, 0.07, 0.06),
+            0.3
+          );
+        }
+        bGroup.add(bBatch.build(figMat));
+        bGroup.position.set(spec.x, WATER_Y + 0.08, spec.z);
+        worldGroup.add(bGroup);
+        sailboats.push({ group: bGroup, baseX: spec.x, baseZ: spec.z, speed: spec.speed, phase: rand() * Math.PI * 2 });
+      }
+
+      // 7. Two Distant Dark-Coated Top-Hatted Walkers on the Far Promenade (classic Munch detail!)
+      distantWalkers.length = 0;
+      for (const wz of [26, 29.5]) {
+        const wGroup = new THREE.Group();
+        const wBatch = new DabBatch();
+        const coatDark = [0x1c1d2b, 0x28293b, 0x141521, 0x353245];
+        // Tall dark overcoat silhouette
+        for (let i = 0; i < 110; i++) {
+          const h = rand() * 1.48;
+          const r = lerp(0.28, 0.18, h / 1.48);
+          const a = rand() * Math.PI * 2;
+          wBatch.add(
+            new THREE.Vector3(Math.cos(a) * r, h + 0.08, Math.sin(a) * r),
+            quatUpright(a),
+            0.22,
+            0.34,
+            varyColor(pick(coatDark)),
+            0.0
+          );
+        }
+        // Head & dark Victorian top hat
+        for (let i = 0; i < 42; i++) {
+          const isHat = i > 14;
+          const y = isHat ? 1.72 + rand() * 0.28 : 1.52 + rand() * 0.2;
+          const r = isHat ? 0.16 : 0.12;
+          const a = rand() * Math.PI * 2;
+          wBatch.add(
+            new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r),
+            quatUpright(a),
+            0.16,
+            0.16,
+            varyColor(isHat ? 0x16161f : 0xc7a796),
+            0.0
+          );
+        }
+        wGroup.add(wBatch.build(figMat));
+        const wx = wz === 26 ? -0.65 : 0.55;
+        wGroup.position.set(wx, DECK_Y, wz);
+        worldGroup.add(wGroup);
+        distantWalkers.push({ group: wGroup, x: wx, z: wz, phase: rand() * Math.PI * 2 });
+      }
+
+      return batch.matrices.length;
+    }
+
+    // -------------------------------------------------------------------------
+    // Articulated Expressionist "The Scream" Main Figure
+    // -------------------------------------------------------------------------
+    function buildEllipsoid(rx, ry, rz, count, palette, dabScale = 0.16, offset = [0, 0, 0], wave = 0) {
+      const batch = new DabBatch();
+      for (let i = 0; i < count; i++) {
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(2 * rand() - 1);
+        const shell = 0.86 + rand() * 0.18;
+        const nx = Math.sin(phi) * Math.cos(theta);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(theta);
+        const pos = new THREE.Vector3(
+          offset[0] + nx * rx * shell,
+          offset[1] + ny * ry * shell,
+          offset[2] + nz * rz * shell
+        );
+        const normal = new THREE.Vector3(nx / (rx || 1), ny / (ry || 1), nz / (rz || 1)).normalize();
+        const q = quatSurface(normal, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
+        batch.add(pos, q, dabScale * (0.85 + rand() * 0.5), dabScale * (0.48 + rand() * 0.35), varyColor(pick(palette), 0.02, 0.07, 0.07), wave);
+      }
+      figureStrokes += count;
+      return batch.build(figMat);
+    }
+
+    const figureRoot = new THREE.Group();
+    scene.add(figureRoot);
+    const figRig = {};
+
+    function buildScreamFigure() {
+      figureStrokes = 0;
+      const robeCols = [0x1c2436, 0x263147, 0x151b29, 0x313e57, 0x202838];
+      const faceCols = [0xd9c2a3, 0xc9b4a8, 0xb8a3ab, 0xe3ceb0, 0xc4b099];
+      const shadowFeature = [0x1b151e, 0x2b2029];
+
+      const body = new THREE.Group();
+      body.position.set(0, 0.92, 0);
+      figureRoot.add(body);
+      figRig.body = body;
+
+      // Flowing undulating S-curve dark indigo robe (lower & upper torso)
+      const robeBatch = new DabBatch();
+      for (let i = 0; i < 460; i++) {
+        const t = rand(); // 0 = hem, 1 = shoulders
+        const ang = rand() * Math.PI * 2;
+        const swayX = Math.sin(t * Math.PI * 1.6) * 0.05;
+        const r = lerp(0.36, 0.24, t) * (0.88 + rand() * 0.16);
+        const y = lerp(-0.92, 0.56, t);
+        const x = Math.cos(ang) * r + swayX;
+        const z = Math.sin(ang) * r * 0.78;
+        const n = new THREE.Vector3(Math.cos(ang), 0.08, Math.sin(ang)).normalize();
+        const q = quatSurface(n, Math.PI * 0.5 + (rand() - 0.5) * 0.3, 0);
+        robeBatch.add(new THREE.Vector3(x, y, z), q, 0.26, 0.13, varyColor(pick(robeCols), 0.02, 0.07, 0.06), (1 - t) * 0.18);
+      }
+      figureStrokes += 460;
+      body.add(robeBatch.build(figMat));
+
+      // Elongated skull-like Munch head (slightly tilted, expressive pale ochre-lavender strokes)
+      const head = new THREE.Group();
+      head.position.set(0, 0.72, 0.02);
+      body.add(head);
+      figRig.head = head;
+
+      // Upper cranium + tapered jaw
+      head.add(buildEllipsoid(0.15, 0.17, 0.15, 130, faceCols, 0.12, [0, 0.1, 0]));
+      head.add(buildEllipsoid(0.10, 0.14, 0.12, 85, faceCols, 0.1, [0, -0.04, 0.02]));
+
+      // Iconic hollowed dark eyes & open oval screaming mouth (on -Z front face & visible when orbiting!)
+      // Note: Figure's face points along -Z (facing the viewer in the classic painting!) when yaw = 0,
+      // OR when walking forward (+Z), figure faces movement direction; let's put facial features on +Z
+      // so standard Three.js forward (+Z) is always where the figure looks, and initialize yaw = Math.PI
+      // OR face forward down the boardwalk while allowing orbit! Wait: in Munch's painting the figure faces
+      // TOWARD the viewer with the boardwalk receding behind! Having the face on +Z and spawning yaw = Math.PI
+      // lets the opening view show the iconic Scream face looking toward you with the boardwalk behind,
+      // AND when you press W it turns smoothly to walk down the promenade!
+      const eyes = new THREE.Group();
+      eyes.add(buildEllipsoid(0.032, 0.042, 0.02, 16, shadowFeature, 0.05, [-0.055, 0.09, 0.14]));
+      eyes.add(buildEllipsoid(0.032, 0.042, 0.02, 16, shadowFeature, 0.05, [0.055, 0.09, 0.14]));
+      head.add(eyes);
+
+      const mouth = buildEllipsoid(0.038, 0.068, 0.022, 22, shadowFeature, 0.05, [0, -0.04, 0.125]);
+      head.add(mouth);
+      figRig.mouth = mouth;
+
+      // Articulated Arms raised to clutch both sides of the face in the iconic Scream pose!
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.24, 0.46, 0.02);
+        body.add(shoulder);
+        shoulder.add(buildEllipsoid(0.075, 0.19, 0.075, 52, robeCols, 0.13, [0, -0.15, 0]));
+
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.32, 0);
+        shoulder.add(elbow);
+        elbow.add(buildEllipsoid(0.065, 0.17, 0.065, 48, robeCols, 0.12, [0, -0.14, 0]));
+        // Pale elongated hand pressed against cheek
+        elbow.add(buildEllipsoid(0.055, 0.11, 0.04, 34, faceCols, 0.09, [0, -0.32, 0.02]));
+        return { shoulder, elbow };
+      }
+
+      figRig.leftArm = makeArm(-1);
+      figRig.rightArm = makeArm(1);
+    }
+
+    buildScreamFigure();
+
+    // -------------------------------------------------------------------------
+    // Dynamic Scream Shockwave Painted Ripple Particles
+    // -------------------------------------------------------------------------
+    const P_COUNT = 110;
+    const pGeo = dabGeo.clone();
+    pGeo.setAttribute('aWave', new THREE.InstancedBufferAttribute(new Float32Array(P_COUNT), 1));
+    const pMesh = new THREE.InstancedMesh(pGeo, figMat, P_COUNT);
+    pMesh.frustumCulled = false;
+    scene.add(pMesh);
+
+    const particles = [];
+    for (let i = 0; i < P_COUNT; i++) {
+      particles.push({ active: false, life: 0, maxLife: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), scale: 0.3, rot: 0 });
+      pMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+      pMesh.setColorAt(i, new THREE.Color(0xff5a1a));
+    }
+    pMesh.instanceMatrix.needsUpdate = true;
+    pMesh.instanceColor.needsUpdate = true;
+
+    let pCur = 0;
+    function spawnScreamRings(origin) {
+      const cols = [0xff2a14, 0xff7b1c, 0xffd23f, 0xd485c2, 0xfff0a8];
+      for (let i = 0; i < 36; i++) {
+        const idx = pCur;
+        pCur = (pCur + 1) % P_COUNT;
+        const p = particles[idx];
+        // Expand laterally and upward in a dramatic painted halo so particles never clip into the camera lens
+        const ang = (i / 36) * Math.PI * 2 + rand() * 0.14;
+        const spd = 2.6 + rand() * 2.8;
+        p.active = true;
+        p.life = 0;
+        p.maxLife = 0.95 + rand() * 0.45;
+        p.pos.set(origin.x + Math.cos(ang) * 0.35, origin.y + 1.65, origin.z + Math.sin(ang) * 0.2);
+        p.vel.set(Math.cos(ang) * spd, 1.2 + Math.abs(Math.sin(ang)) * 2.4, Math.sin(ang) * spd * 0.45);
+        p.scale = 0.28 + rand() * 0.22;
+        p.rot = ang;
+        pMesh.setColorAt(idx, varyColor(pick(cols), 0.02, 0.07, 0.06));
+      }
+      pMesh.instanceColor.needsUpdate = true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Player State, Scream Trigger, Camera & UI Controls
+    // -------------------------------------------------------------------------
+    const player = {
+      x: 0.15,
+      z: -4.0,
+      y: DECK_Y,
+      yaw: Math.PI, // Initially facing the viewer (iconic Munch framing!) with boardwalk receding behind
+      speed: 0,
+      jumpY: 0,
+      jumpVy: 0,
+      airborne: false,
+      walkPhase: 0,
+      screamTimer: 0
+    };
+
+    const appState = {
+      tour: false,
+      photo: false,
+      photoSamples: 0
+    };
+
+    const keys = { w: false, a: false, s: false, d: false, shift: false };
+
+    const camState = {
+      // Initial camera sits slightly behind-left of figure looking past the figure down the boardwalk (+Z) & fjord (+X)
+      yaw: 0.22,
+      pitch: 0.14,
+      distance: 5.6,
+      targetDistance: 5.6,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0,
+      tourT: 0
+    };
+
+    // UI Elements
+    const elBar = document.getElementById('bar');
+    const elLoader = document.getElementById('loader');
+    const elFlash = document.getElementById('scream-flash');
+    const elFps = document.getElementById('hud-fps');
+    const elStrokes = document.getElementById('hud-strokes');
+    const elTier = document.getElementById('hud-tier');
+    const elMode = document.getElementById('hud-mode');
+    const selTier = document.getElementById('tier');
+    const bT = document.getElementById('bT');
+    const bP = document.getElementById('bP');
+    const bH = document.getElementById('bH');
+    const bS = document.getElementById('bS');
+    const bSc = document.getElementById('bSc');
+    const bJ = document.getElementById('bJ');
+
+    function syncButtons() {
+      bT.classList.toggle('active', appState.tour);
+      bP.classList.toggle('active', appState.photo);
+      document.body.classList.toggle('photo-mode', appState.photo);
+    }
+
+    function toggleTour() {
+      appState.tour = !appState.tour;
+      if (appState.tour) appState.photo = false;
+      syncButtons();
+    }
+
+    function togglePhoto() {
+      appState.photo = !appState.photo;
+      if (appState.photo) {
+        appState.tour = false;
+        appState.photoSamples = 0;
+      }
+      syncButtons();
+    }
+
+    function toggleHud() {
+      const hidden = document.body.classList.toggle('hud-hidden');
+      bH.classList.toggle('active', !hidden);
+    }
+
+    function triggerJump() {
+      if (appState.photo) togglePhoto();
+      if (!player.airborne) {
+        player.airborne = true;
+        player.jumpVy = 6.2;
+      }
+    }
+
+    function triggerScream() {
+      if (appState.photo) togglePhoto();
+      player.screamTimer = 1.9;
+      sharedUniforms.uScreamPhase.value = 0.0;
+      sharedUniforms.uScreamOrigin.value.set(player.x, player.y + 1.55, player.z);
+      spawnScreamRings(new THREE.Vector3(player.x, player.y, player.z));
+      bS.classList.add('active');
+      bSc.classList.add('pulsing');
+      setTimeout(() => {
+        bS.classList.remove('active');
+        bSc.classList.remove('pulsing');
+      }, 650);
+    }
+
+    // Keyboard & Button Listeners
+    window.addEventListener('keydown', (e) => {
+      const c = e.code;
+      if (c === 'KeyW' || c === 'ArrowUp') keys.w = true;
+      else if (c === 'KeyS' || c === 'ArrowDown') keys.s = true;
+      else if (c === 'KeyA' || c === 'ArrowLeft') keys.a = true;
+      else if (c === 'KeyD' || c === 'ArrowRight') keys.d = true;
+      else if (c === 'ShiftLeft' || c === 'ShiftRight') keys.shift = true;
+      else if (c === 'Space') { e.preventDefault(); triggerJump(); }
+      else if (c === 'KeyE') triggerScream();
+      else if (c === 'KeyT') toggleTour();
+      else if (c === 'KeyP') togglePhoto();
+      else if (c === 'KeyH') toggleHud();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const c = e.code;
+      if (c === 'KeyW' || c === 'ArrowUp') keys.w = false;
+      else if (c === 'KeyS' || c === 'ArrowDown') keys.s = false;
+      else if (c === 'KeyA' || c === 'ArrowLeft') keys.a = false;
+      else if (c === 'KeyD' || c === 'ArrowRight') keys.d = false;
+      else if (c === 'ShiftLeft' || c === 'ShiftRight') keys.shift = false;
+    });
+
+    bT.addEventListener('click', toggleTour);
+    bP.addEventListener('click', togglePhoto);
+    bH.addEventListener('click', toggleHud);
+    bS.addEventListener('click', triggerScream);
+    bSc.addEventListener('click', triggerScream);
+    bJ.addEventListener('click', triggerJump);
+
+    selTier.addEventListener('change', () => {
+      currentTier = selTier.value;
+      rebuildWorld(currentTier);
+    });
+
+    const domEl = renderer.domElement;
+    domEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      camState.dragging = true;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+      if (appState.tour) {
+        appState.tour = false;
+        syncButtons();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!camState.dragging) return;
+      const dx = e.clientX - camState.lastX;
+      const dy = e.clientY - camState.lastY;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+      camState.yaw -= dx * 0.0065;
+      camState.pitch = clamp(camState.pitch + dy * 0.005, -0.18, 0.92);
+    });
+
+    window.addEventListener('pointerup', () => { camState.dragging = false; });
+
+    domEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.0055, 2.8, 22.0);
+    }, { passive: false });
+
+    domEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        camState.dragging = false;
+        camState.pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    domEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (camState.pinchDist > 0) {
+          camState.targetDistance = clamp(camState.targetDistance - (d - camState.pinchDist) * 0.022, 2.8, 22.0);
+        }
+        camState.pinchDist = d;
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------------------------------------------------------------
+    // World Construction Lifecycle
+    // -------------------------------------------------------------------------
+    function rebuildWorld(tier) {
+      const density = densityForTier(tier);
+      elBar.style.opacity = '1';
+      elBar.style.width = '40%';
+      elLoader.classList.remove('hidden');
+
+      requestAnimationFrame(() => {
+        clearGroup(worldGroup);
+        buildUnderpaintingMeshes();
+        const skyN = buildMunchSky(density);
+        elBar.style.width = '75%';
+        const worldN = buildPromenadeFjordAndHills(density);
+        totalStrokes = skyN + worldN + figureStrokes;
+        elStrokes.textContent = `strokes ${totalStrokes.toLocaleString()}`;
+        elTier.textContent = `tier ${tier}  scale ${dpr.toFixed(2)}`;
+        elBar.style.width = '100%';
+        setTimeout(() => {
+          elLoader.classList.add('hidden');
+          elBar.style.opacity = '0';
+        }, 180);
+      });
+    }
+
+    rebuildWorld('Auto');
+
+    // -------------------------------------------------------------------------
+    // Simulation, Figure Animation & Camera Update
+    // -------------------------------------------------------------------------
+    function updateSimulation(dt, elapsed) {
+      if (appState.photo) {
+        appState.photoSamples = Math.min(32, appState.photoSamples + 1);
+        return;
+      }
+
+      // Gently glide sailboats on the fjord & distant walkers along the boardwalk
+      for (const b of sailboats) {
+        b.group.position.z += b.speed * dt;
+        if (b.group.position.z > 82) b.group.position.z = -18;
+        if (b.group.position.z < -22) b.group.position.z = 78;
+        b.group.position.y = WATER_Y + 0.08 + Math.sin(elapsed * 1.4 + b.phase) * 0.08;
+        b.group.rotation.z = Math.sin(elapsed * 1.2 + b.phase) * 0.05;
+      }
+
+      for (const w of distantWalkers) {
+        w.z += 0.35 * dt;
+        if (w.z > BRIDGE_MAX_Z - 6) w.z = 16;
+        w.group.position.set(w.x, DECK_Y + Math.abs(Math.sin(elapsed * 3.0 + w.phase)) * 0.04, w.z);
+        w.group.rotation.z = Math.sin(elapsed * 3.0 + w.phase) * 0.03;
+      }
+
+      // Scream shockwave pulse decay
+      if (player.screamTimer > 0) {
+        player.screamTimer = Math.max(0, player.screamTimer - dt);
+        const norm = player.screamTimer / 1.9;
+        const pulse = Math.sin(norm * Math.PI) * Math.pow(norm, 0.55);
+        sharedUniforms.uScreamPulse.value = pulse;
+        sharedUniforms.uScreamPhase.value += dt * 1.25;
+        elFlash.style.opacity = String((pulse * 0.72).toFixed(3));
+      } else {
+        sharedUniforms.uScreamPulse.value = lerp(sharedUniforms.uScreamPulse.value, 0, dt * 6);
+        elFlash.style.opacity = '0';
+      }
+
+      // Camera-relative walking along the boardwalk
+      const moveF = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
+      const moveR = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+      const maxSpd = keys.shift ? 6.8 : 3.4;
+
+      if (moveF !== 0 || moveR !== 0) {
+        if (appState.tour) {
+          appState.tour = false;
+          syncButtons();
+        }
+        // Camera forward direction in XZ
+        const lookFwdX = Math.sin(camState.yaw);
+        const lookFwdZ = Math.cos(camState.yaw);
+        const lookRightX = -lookFwdZ;
+        const lookRightZ = lookFwdX;
+        const wx = lookFwdX * moveF + lookRightX * moveR;
+        const wz = lookFwdZ * moveF + lookRightZ * moveR;
+        const targetYaw = Math.atan2(wx, wz);
+        player.yaw += angleDiff(player.yaw, targetYaw) * clamp(dt * 8.5, 0, 1);
+        player.speed = lerp(player.speed, maxSpd, dt * 7.0);
+      } else {
+        player.speed = lerp(player.speed, 0, dt * 7.0);
+        if (player.speed < 0.04) player.speed = 0;
+      }
+
+      // Advance position clamped safely inside the boardwalk railings
+      player.x = clamp(player.x + Math.sin(player.yaw) * player.speed * dt, -(BRIDGE_HALF_W - 0.55), BRIDGE_HALF_W - 0.55);
+      player.z = clamp(player.z + Math.cos(player.yaw) * player.speed * dt, BRIDGE_MIN_Z + 4, BRIDGE_MAX_Z - 4);
+
+      if (player.airborne) {
+        player.jumpVy -= 17.5 * dt;
+        player.jumpY += player.jumpVy * dt;
+        if (player.jumpY <= 0) {
+          player.jumpY = 0;
+          player.jumpVy = 0;
+          player.airborne = false;
+        }
+      }
+      player.y = DECK_Y + player.jumpY;
+
+      // Animate the Scream figure (iconic hands-to-face Munch pose + dramatic scream shudder!)
+      figureRoot.position.set(player.x, player.y, player.z);
+      figureRoot.rotation.y = player.yaw;
+
+      const walkAmp = clamp(player.speed / 3.4, 0, 1);
+      const screamAmp = sharedUniforms.uScreamPulse.value;
+      player.walkPhase += dt * (2.4 + player.speed * 2.2);
+
+      // Undulating S-curve body sway + intense shudder when screaming
+      const shudder = screamAmp * Math.sin(elapsed * 34.0) * 0.08;
+      figRig.body.position.y = 0.92 + Math.abs(Math.sin(player.walkPhase)) * 0.055 * walkAmp + screamAmp * 0.06;
+      figRig.body.rotation.z = Math.sin(elapsed * 1.6) * 0.05 + shudder + Math.sin(player.walkPhase) * 0.06 * walkAmp;
+      figRig.body.rotation.x = -0.06 - screamAmp * 0.14 + walkAmp * 0.08;
+
+      figRig.head.rotation.z = Math.sin(elapsed * 2.1) * 0.07 - shudder * 1.4;
+      figRig.head.rotation.x = -screamAmp * 0.16;
+      // Mouth widens dramatically during Scream!
+      const mScale = 1.0 + screamAmp * 0.65;
+      figRig.mouth.scale.set(1.0 + screamAmp * 0.35, mScale, 1.0);
+
+      // Arms raised high clutching both cheeks in the unmistakable Scream silhouette!
+      const raiseBlend = clamp(1.0 - walkAmp * 0.35 + screamAmp * 0.35, 0.65, 1.2);
+      figRig.leftArm.shoulder.rotation.x = lerp(figRig.leftArm.shoulder.rotation.x, -1.05 * raiseBlend, dt * 10);
+      figRig.leftArm.shoulder.rotation.z = lerp(figRig.leftArm.shoulder.rotation.z, -0.58 * raiseBlend, dt * 10);
+      figRig.leftArm.elbow.rotation.x = lerp(figRig.leftArm.elbow.rotation.x, -1.92 * raiseBlend, dt * 10);
+      figRig.leftArm.elbow.rotation.z = lerp(figRig.leftArm.elbow.rotation.z, 0.72 * raiseBlend, dt * 10);
+
+      figRig.rightArm.shoulder.rotation.x = lerp(figRig.rightArm.shoulder.rotation.x, -1.05 * raiseBlend, dt * 10);
+      figRig.rightArm.shoulder.rotation.z = lerp(figRig.rightArm.shoulder.rotation.z, 0.58 * raiseBlend, dt * 10);
+      figRig.rightArm.elbow.rotation.x = lerp(figRig.rightArm.elbow.rotation.x, -1.92 * raiseBlend, dt * 10);
+      figRig.rightArm.elbow.rotation.z = lerp(figRig.rightArm.elbow.rotation.z, -0.72 * raiseBlend, dt * 10);
+    }
+
+    function updateParticles(dt) {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3();
+      let dirty = false;
+      for (let i = 0; i < P_COUNT; i++) {
+        const p = particles[i];
+        if (!p.active) continue;
+        dirty = true;
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.active = false;
+          m.makeScale(0, 0, 0);
+          pMesh.setMatrixAt(i, m);
+          continue;
+        }
+        p.pos.addScaledVector(p.vel, dt);
+        p.vel.multiplyScalar(1 - dt * 0.8);
+        const t = p.life / p.maxLife;
+        const sz = p.scale * Math.sin(t * Math.PI);
+        q.copy(camera.quaternion);
+        q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), p.rot + t * 3.0));
+        s.set(sz * 1.9, sz * 0.55, 1);
+        m.compose(p.pos, q, s);
+        pMesh.setMatrixAt(i, m);
+      }
+      if (dirty) pMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Initialize camera in the iconic Munch diagonal composition (no NaN!)
+    const camPos = new THREE.Vector3(player.x - 1.2, DECK_Y + 2.35, player.z - 5.4);
+    const camTarget = new THREE.Vector3(player.x + 0.4, DECK_Y + 1.55, player.z + 2.0);
+
+    function updateCamera(dt) {
+      camState.distance = lerp(camState.distance, camState.targetDistance, dt * 5.0);
+      const screamShake = sharedUniforms.uScreamPulse.value;
+
+      let desiredPos, desiredTarget;
+      if (appState.tour) {
+        camState.tourT += dt * 0.24;
+        const t = camState.tourT;
+        // Cinematic glide: swings from the promenade out over the fiery fjord reflections & back
+        const tx = player.x + 2.2 + Math.sin(t * 0.65) * 3.2;
+        const ty = DECK_Y + 1.45;
+        const tz = player.z + 10.0 + Math.cos(t * 0.4) * 8.0;
+        const px = player.x + 4.8 + Math.sin(t * 0.5) * 5.5;
+        const py = DECK_Y + 2.6 + Math.sin(t * 0.8) * 1.8;
+        const pz = player.z - 6.5 + Math.cos(t * 0.5) * 9.5;
+        desiredPos = new THREE.Vector3(px, Math.max(WATER_Y + 2.2, py), pz);
+        desiredTarget = new THREE.Vector3(tx, ty, tz);
+      } else {
+        const tx = player.x;
+        const ty = player.y + 1.48;
+        const tz = player.z;
+        const px = tx - Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.distance;
+        const pz = tz - Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.distance;
+        const py = Math.max(WATER_Y + 1.4, ty + Math.sin(camState.pitch) * camState.distance);
+        desiredPos = new THREE.Vector3(px, py, pz);
+        desiredTarget = new THREE.Vector3(tx + Math.sin(camState.yaw) * 1.4, ty, tz + Math.cos(camState.yaw) * 1.4);
+      }
+
+      camPos.lerp(desiredPos, clamp(dt * 6.5, 0, 1));
+      camTarget.lerp(desiredTarget, clamp(dt * 8.0, 0, 1));
+
+      camera.position.copy(camPos);
+      if (screamShake > 0.02) {
+        camera.position.x += (rand() - 0.5) * 0.14 * screamShake;
+        camera.position.y += (rand() - 0.5) * 0.14 * screamShake;
+      }
+      camera.lookAt(camTarget);
+
+      // Dramatic Munch wide-angle FOV swell during Scream!
+      const targetFov = 52 + screamShake * 9.5;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = lerp(camera.fov, targetFov, dt * 7.0);
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Main Render Loop
+    // -------------------------------------------------------------------------
+    let lastNow = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let hudTimer = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastNow) / 1000, 0.05);
+      lastNow = now;
+      const elapsed = now * 0.001;
+
+      if (!appState.photo) {
+        sharedUniforms.uTime.value = elapsed;
+      }
+
+      updateSimulation(dt, elapsed);
+      updateParticles(dt);
+      updateCamera(dt);
+
+      renderer.render(scene, camera);
+
+      fpsAccum += dt;
+      fpsFrames += 1;
+      hudTimer += dt;
+      if (hudTimer >= 0.25) {
+        hudTimer = 0;
+        const mText = appState.photo
+          ? `photo ${appState.photoSamples}/32`
+          : appState.tour
+          ? 'tour'
+          : player.screamTimer > 0
+          ? 'SCREAM!'
+          : 'promenade';
+        elMode.textContent = `mode ${mText}`;
+        if (fpsAccum >= 0.5) {
+          elFps.textContent = `FPS ${Math.round(fpsFrames / fpsAccum)}`;
+          fpsAccum = 0;
+          fpsFrames = 0;
+        }
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
