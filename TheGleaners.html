@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Gleaners — Interactive 3D Oil Painting</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2b221a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #f7eedc;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top golden progress bar */
+    #prog {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 30%;
+      z-index: 60;
+      background: linear-gradient(90deg, #c98636, #f5ce78, #e6a84c);
+      transition: width 0.25s ease, opacity 0.4s ease;
+    }
+
+    /* Loading screen */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 42%, #59442e 0%, #33261b 58%, #1d1610 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.6rem, 3.6vw, 2.3rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f5d89a;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .loader-sub {
+      font-size: 0.92rem;
+      color: rgba(247, 232, 206, 0.78);
+    }
+
+    /* Subtle museum canvas vignette in Photo mode */
+    #photo-frame {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      box-shadow: inset 0 0 110px rgba(24, 15, 8, 0.55), inset 0 0 0 10px rgba(196, 154, 82, 0.35);
+      transition: opacity 0.45s ease;
+    }
+
+    body.photo-mode #photo-frame {
+      opacity: 1;
+    }
+
+    /* Top-left telemetry HUD */
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: rgba(34, 25, 18, 0.68);
+      border: 1px solid rgba(238, 202, 138, 0.25);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #f3e4c8;
+      box-shadow: 0 6px 24px rgba(15, 10, 5, 0.35);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    body.hud-hidden #hud {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+
+    /* Top-center Gleaned counter */
+    #cnt {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 7px 18px;
+      border-radius: 10px;
+      background: rgba(36, 26, 18, 0.72);
+      border: 1px solid rgba(242, 204, 134, 0.32);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fae3b4;
+      box-shadow: 0 6px 22px rgba(15, 10, 5, 0.35);
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease;
+    }
+
+    #cnt.pulse {
+      transform: translateX(-50%) scale(1.1);
+      border-color: #ffd97d;
+    }
+
+    /* Top-right control bar */
+    #ui {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 11px;
+      background: rgba(34, 25, 18, 0.66);
+      border: 1px solid rgba(238, 202, 138, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(15, 10, 5, 0.35);
+    }
+
+    .ui-ctrl {
+      appearance: none;
+      border: 1px solid rgba(236, 200, 140, 0.28);
+      background: rgba(66, 50, 36, 0.74);
+      color: #f6e7cc;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+    }
+
+    .ui-ctrl:hover {
+      background: rgba(94, 71, 50, 0.86);
+      border-color: rgba(248, 212, 146, 0.56);
+    }
+
+    .ui-ctrl:active {
+      transform: scale(0.97);
+    }
+
+    .ui-ctrl.active {
+      background: linear-gradient(135deg, #e5b254, #c98636);
+      border-color: #fce09b;
+      color: #24170c;
+    }
+
+    select.ui-ctrl {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      padding-right: 22px;
+      background-image: linear-gradient(45deg, transparent 50%, #f5dfba 50%), linear-gradient(135deg, #f5dfba 50%, transparent 50%);
+      background-position: calc(100% - 12px) 52%, calc(100% - 7px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    select.ui-ctrl option {
+      background: #2e2319;
+      color: #f6e7cc;
+    }
+
+    /* Floating gather prompt */
+    #gather-tip {
+      position: fixed;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      z-index: 20;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(226, 174, 78, 0.24);
+      border: 1px solid rgba(250, 212, 128, 0.55);
+      backdrop-filter: blur(6px);
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff0c8;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #gather-tip.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom control hint bar */
+    #msg {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: calc(100vw - 24px);
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(34, 25, 18, 0.66);
+      border: 1px solid rgba(238, 202, 138, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 12px;
+      color: rgba(247, 232, 206, 0.9);
+      white-space: nowrap;
+      overflow-x: auto;
+      box-shadow: 0 6px 20px rgba(15, 10, 5, 0.35);
+      transition: opacity 0.3s ease;
+    }
+
+    body.photo-mode #msg {
+      opacity: 0.35;
+    }
+
+    /* Touch controls (shown only on coarse pointers) */
+    #touch-acts {
+      position: fixed;
+      right: 16px;
+      bottom: 62px;
+      z-index: 22;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    body.touch #touch-acts {
+      display: flex;
+    }
+
+    .touch-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid rgba(246, 210, 142, 0.45);
+      background: rgba(40, 29, 20, 0.74);
+      color: #fce6bc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      #hud {
+        top: 56px;
+        left: 10px;
+        font-size: 10.5px;
+        padding: 7px 9px;
+      }
+      #ui {
+        top: 10px;
+        right: 10px;
+        gap: 4px;
+        padding: 4px;
+      }
+      .ui-ctrl {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      #cnt {
+        top: 10px;
+        left: 10px;
+        transform: none;
+        font-size: 13px;
+        padding: 6px 12px;
+      }
+      #cnt.pulse {
+        transform: scale(1.06);
+      }
+      #msg {
+        font-size: 11px;
+        padding: 6px 12px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="prog"></div>
+  <div id="canvas-container"></div>
+  <div id="photo-frame"></div>
+
+  <div id="loader">
+    <div class="loader-title">The Gleaners</div>
+    <div class="loader-sub" id="loader-sub">Preparing warm Barbizon oils &amp; wheatfield brushstrokes…</div>
+  </div>
+
+  <div id="hud" aria-live="polite">
+    <div id="hud-line1">FPS 60 · scale 1.00</div>
+    <div id="hud-line2">strokes —</div>
+    <div id="hud-line3">tier Auto · —</div>
+    <div id="hud-line4">physics built-in · Barbizon</div>
+    <div id="hud-line5">mode auto</div>
+  </div>
+
+  <div id="cnt">Gleaned: 0</div>
+
+  <div id="ui">
+    <select id="tier" class="ui-ctrl" aria-label="Quality tier">
+      <option value="Auto" selected>Auto</option>
+      <option value="Ultra">Ultra</option>
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Mobile">Mobile</option>
+    </select>
+    <button id="bT" class="ui-ctrl" type="button">Tour (T)</button>
+    <button id="bP" class="ui-ctrl" type="button">Photo (P)</button>
+    <button id="bA" class="ui-ctrl active" type="button">Auto (G)</button>
+    <button id="bH" class="ui-ctrl active" type="button">HUD (H)</button>
+  </div>
+
+  <div id="gather-tip">Press F to glean golden wheat</div>
+
+  <div id="msg">
+    WASD walk · Shift hurry · Space hop · F gather · drag look · wheel zoom · T tour · P photo · G auto · H HUD
+  </div>
+
+  <div id="touch-acts">
+    <button id="t-gather" class="touch-btn" type="button">Glean</button>
+    <button id="t-hop" class="touch-btn" type="button">Hop</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // -------------------------------------------------------------------------
+    // Deterministic PRNG & Math Helpers
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(18570420); // Year Millet painted Des glaneuses
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+    function angleDiff(a, b) {
+      let d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    const tmpC = new THREE.Color();
+    function varyColor(hex, hJ = 0.02, sJ = 0.07, lJ = 0.07) {
+      tmpC.setHex(hex);
+      const hsl = { h: 0, s: 0, l: 0 };
+      tmpC.getHSL(hsl);
+      const out = new THREE.Color();
+      out.setHSL(
+        (hsl.h + (rand() - 0.5) * 2 * hJ + 1) % 1,
+        clamp(hsl.s + (rand() - 0.5) * 2 * sJ, 0.02, 0.96),
+        clamp(hsl.l + (rand() - 0.5) * 2 * lJ, 0.04, 0.95)
+      );
+      return out;
+    }
+
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+      document.body.classList.add('touch');
+    }
+
+    // -------------------------------------------------------------------------
+    // Gently Rolling Normandy Harvest Plain Heightfield
+    // -------------------------------------------------------------------------
+    function terrainHeight(x, z) {
+      // Broad gentle plain in the foreground/midground with subtle plowed furrows
+      let h =
+        1.15 * Math.sin(x * 0.018 + 0.3) * Math.cos(z * 0.016 - 0.4) +
+        0.55 * Math.sin(x * 0.036 - z * 0.028 + 1.0) +
+        0.18 * Math.cos(x * 0.09 + z * 0.06) +
+        0.05 * Math.sin(x * 0.62); // Subtle harvested plow furrows
+
+      // Soft horizon rise in the far distance so haystacks & village sit gracefully on the plain
+      const r = Math.hypot(x, z);
+      if (r > 72) {
+        const t = smoothstep(72, 185, r);
+        const ang = Math.atan2(z, x);
+        h += t * t * (6.5 + 3.5 * Math.sin(ang * 2.0 + 0.7) + 2.2 * Math.cos(ang * 4.0 - 0.5));
+      }
+      return h;
+    }
+
+    function terrainNormal(x, z) {
+      const e = 0.55;
+      const hL = terrainHeight(x - e, z);
+      const hR = terrainHeight(x + e, z);
+      const hD = terrainHeight(x, z - e);
+      const hU = terrainHeight(x, z + e);
+      return new THREE.Vector3(hL - hR, 2 * e, hD - hU).normalize();
+    }
+
+    // -------------------------------------------------------------------------
+    // Flat-Bristle Barbizon Oil-Paint Brushstroke Texture
+    // -------------------------------------------------------------------------
+    function createOilBrushTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 64);
+
+      const grad = ctx.createLinearGradient(4, 0, 124, 0);
+      grad.addColorStop(0.0, 'rgba(195,195,195,0.0)');
+      grad.addColorStop(0.12, 'rgba(232,232,232,0.92)');
+      grad.addColorStop(0.5, 'rgba(250,250,250,1.0)');
+      grad.addColorStop(0.88, 'rgba(225,225,225,0.88)');
+      grad.addColorStop(1.0, 'rgba(180,180,180,0.0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(8, 10, 112, 44, [8, 12, 9, 11]);
+      ctx.fill();
+
+      // Coarse hog-bristle ridges characteristic of 19th-century oil painting
+      for (let i = 0; i < 44; i++) {
+        const y = 8 + (i / 43) * 48 + (rand() - 0.5) * 1.8;
+        const x0 = 3 + rand() * 14;
+        const x1 = 125 - rand() * 14;
+        const shade = i % 3 === 0 ? 255 : Math.floor(135 + rand() * 105);
+        const alpha = 0.34 + rand() * 0.56;
+        ctx.strokeStyle = `rgba(${shade},${shade},${shade},${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.0 + rand() * 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.quadraticCurveTo((x0 + x1) * 0.5, y + (rand() - 0.5) * 2.6, x1, y + (rand() - 0.5) * 1.8);
+        ctx.stroke();
+      }
+
+      // Dry-brush feathered ends
+      for (let i = 0; i < 24; i++) {
+        const left = i % 2 === 0;
+        const x = left ? 3 + rand() * 12 : 113 + rand() * 12;
+        const y = 11 + rand() * 42;
+        ctx.fillStyle = `rgba(220,220,220,${(0.32 + rand() * 0.48).toFixed(2)})`;
+        ctx.fillRect(x, y, 5 + rand() * 8, 1.4 + rand() * 1.8);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // -------------------------------------------------------------------------
+    // Three.js Renderer, Scene, Camera & Impasto Brushstroke Shader
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false
+    });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd9c29c);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.15, 480);
+
+    // Late-afternoon golden sun slanting from right-front horizon (like Millet's lighting)
+    const SUN_DIR = new THREE.Vector3(0.58, 0.28, 0.76).normalize();
+    const brushTexture = createOilBrushTexture();
+
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: SUN_DIR.clone() },
+      uBrushTex: { value: brushTexture },
+      uFogNear: { value: 42.0 },
+      uFogFar: { value: 225.0 },
+      uFogWarm: { value: new THREE.Color(0xe8cfa0) },
+      uFogHaze: { value: new THREE.Color(0xc2b3b8) }
+    };
+
+    function createPainterlyMaterial({ isSky = false, fogScale = 1.0 } = {}) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uSunDir: sharedUniforms.uSunDir,
+          uBrushTex: sharedUniforms.uBrushTex,
+          uFogNear: sharedUniforms.uFogNear,
+          uFogFar: sharedUniforms.uFogFar,
+          uFogWarm: sharedUniforms.uFogWarm,
+          uFogHaze: sharedUniforms.uFogHaze,
+          uIsSky: { value: isSky ? 1.0 : 0.0 },
+          uFogScale: { value: fogScale }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aWind;
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNormal;
+          varying float vWind;
+
+          uniform float uTime;
+          uniform float uIsSky;
+
+          void main() {
+            vUv = uv;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            vWind = aWind;
+
+            vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vec3 instOrigin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+
+            if (aWind > 0.001) {
+              float phase = instOrigin.x * 0.21 + instOrigin.z * 0.16 + uTime * (1.45 + aWind * 0.5);
+              float gust = sin(phase) + 0.4 * cos(phase * 1.8 + instOrigin.y * 0.4);
+              float tip = uIsSky > 0.5 ? 1.0 : smoothstep(0.0, 1.0, uv.y);
+              float amp = (uIsSky > 0.5 ? 0.48 : 0.17) * aWind * tip;
+              worldPos.x += gust * amp;
+              worldPos.z += cos(phase * 0.75) * amp * 0.6;
+            }
+
+            mat3 normalMat = mat3(modelMatrix) * mat3(instanceMatrix);
+            vWorldNormal = normalize(normalMat * normal);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uBrushTex;
+          uniform vec3 uSunDir;
+          uniform float uFogNear;
+          uniform float uFogFar;
+          uniform vec3 uFogWarm;
+          uniform vec3 uFogHaze;
+          uniform float uIsSky;
+          uniform float uFogScale;
+
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNormal;
+          varying float vWind;
+
+          void main() {
+            vec4 tex = texture2D(uBrushTex, vUv);
+            if (tex.a < 0.27) discard;
+
+            float ridge = mix(0.80, 1.18, tex.r);
+            vec3 col = vColor * ridge;
+
+            vec3 viewDir = normalize(vWorldPos - cameraPosition);
+
+            if (uIsSky < 0.5) {
+              vec3 n = normalize(vWorldNormal);
+              if (!gl_FrontFacing) n = -n;
+              float sunDot = dot(n, uSunDir);
+              float sunLight = smoothstep(-0.35, 0.85, sunDot);
+
+              // Barbizon warm sunlit amber vs rich earthy umber/slate shadow
+              vec3 warmLit = vec3(1.16, 1.05, 0.88);
+              vec3 coolShadow = vec3(0.70, 0.67, 0.76);
+              col *= mix(coolShadow, warmLit, sunLight * 0.74 + 0.26);
+
+              // Golden afternoon rim on figures & wheat
+              float rim = pow(1.0 - abs(dot(n, -viewDir)), 2.5) * max(0.0, dot(viewDir, uSunDir) * 0.5 + 0.5);
+              col += vec3(0.30, 0.22, 0.10) * rim * 0.42;
+
+              // Warm atmospheric Normandy harvest haze
+              float dist = length(vWorldPos - cameraPosition);
+              float fogFactor = smoothstep(uFogNear, uFogFar, dist) * 0.82 * uFogScale;
+              float sunAlign = pow(clamp(dot(viewDir, uSunDir) * 0.5 + 0.5, 0.0, 1.0), 1.8);
+              vec3 fogCol = mix(uFogHaze, uFogWarm, sunAlign);
+              col = mix(col, fogCol, fogFactor);
+            } else {
+              float sunAlign = clamp(dot(viewDir, uSunDir), 0.0, 1.0);
+              col += vec3(0.28, 0.20, 0.08) * pow(sunAlign, 6.0);
+            }
+
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        transparent: false,
+        toneMapped: true
+      });
+    }
+
+    const worldDabMat = createPainterlyMaterial({ isSky: false, fogScale: 1.0 });
+    const figureDabMat = createPainterlyMaterial({ isSky: false, fogScale: 0.35 });
+    const skyDabMat = createPainterlyMaterial({ isSky: true, fogScale: 0.0 });
+    const dabGeo = new THREE.PlaneGeometry(1, 1);
+
+    const UP = new THREE.Vector3(0, 1, 0);
+    const _q1 = new THREE.Quaternion();
+    const _q2 = new THREE.Quaternion();
+    const _eul = new THREE.Euler();
+
+    function quatSurface(normal, yaw, tilt = 0) {
+      _q1.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2 + tilt);
+      _q2.setFromAxisAngle(UP, yaw);
+      _q2.multiply(_q1);
+      return new THREE.Quaternion().setFromUnitVectors(UP, normal).multiply(_q2);
+    }
+
+    function quatUpright(yaw, pitch = 0, roll = 0) {
+      _eul.set(pitch, yaw, roll, 'YXZ');
+      return new THREE.Quaternion().setFromEuler(_eul);
+    }
+
+    class DabBatch {
+      constructor() {
+        this.matrices = [];
+        this.colors = [];
+        this.winds = [];
+      }
+      add(pos, quat, sx, sy, color, wind = 0) {
+        const m = new THREE.Matrix4();
+        m.compose(pos, quat, new THREE.Vector3(sx, sy, 1));
+        this.matrices.push(m);
+        this.colors.push(color.r, color.g, color.b);
+        this.winds.push(wind);
+      }
+      build(material, frustumCulled = false) {
+        const count = this.matrices.length;
+        const geo = dabGeo.clone();
+        geo.setAttribute('aWind', new THREE.InstancedBufferAttribute(new Float32Array(this.winds), 1));
+        const mesh = new THREE.InstancedMesh(geo, material, count);
+        const c = new THREE.Color();
+        for (let i = 0; i < count; i++) {
+          mesh.setMatrixAt(i, this.matrices[i]);
+          c.setRGB(this.colors[i * 3], this.colors[i * 3 + 1], this.colors[i * 3 + 2]);
+          mesh.setColorAt(i, c);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.frustumCulled = frustumCulled;
+        return mesh;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // World Containers & Collectible Wheat Sheaves
+    // -------------------------------------------------------------------------
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const wheatGroup = new THREE.Group();
+    scene.add(wheatGroup);
+
+    let totalStrokes = 0;
+    let figureStrokes = 0;
+    let currentTier = 'Auto';
+
+    function detectAutoDensity() {
+      const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      const cores = navigator.hardwareConcurrency || 4;
+      if (mobile) return 0.5;
+      if (cores >= 8) return 1.0;
+      if (cores >= 4) return 0.8;
+      return 0.58;
+    }
+
+    function densityForTier(tier) {
+      if (tier === 'Ultra') return 1.25;
+      if (tier === 'High') return 1.0;
+      if (tier === 'Medium') return 0.7;
+      if (tier === 'Mobile') return 0.45;
+      return detectAutoDensity();
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children.pop();
+        if (obj.geometry) obj.geometry.dispose();
+        if (
+          obj.material &&
+          obj.material !== worldDabMat &&
+          obj.material !== figureDabMat &&
+          obj.material !== skyDabMat
+        ) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Build Normandy Harvest World (Underpainting, Sky, Field, Haystacks, Wagon)
+    // -------------------------------------------------------------------------
+    function buildUnderpaintingGround() {
+      const segs = 96;
+      const geo = new THREE.PlaneGeometry(420, 420, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const cols = new Float32Array(pos.count * 3);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        pos.setY(i, terrainHeight(x, z) - 0.06);
+        const r = Math.hypot(x, z);
+        if (r > 92) {
+          c.setHex(0x8e7c5d);
+        } else {
+          // Warm ochre-umber canvas underpainting with subtle furrow shading
+          const furrow = 0.5 + 0.5 * Math.sin(x * 0.62);
+          c.setHex(furrow > 0.5 ? 0xb58d55 : 0x8d693e);
+        }
+        cols[i * 3] = c.r;
+        cols[i * 3 + 1] = c.g;
+        cols[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+      worldGroup.add(mesh);
+    }
+
+    function buildMilletSky(density) {
+      // Soft atmospheric afternoon gradient dome behind sky brushstrokes (zero harsh gaps)
+      const domeGeo = new THREE.SphereGeometry(330, 32, 20);
+      const domeMat = new THREE.ShaderMaterial({
+        uniforms: { uSunDir: sharedUniforms.uSunDir },
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uSunDir;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y * 1.45 + 0.06, 0.0, 1.0);
+            vec3 cHorizon = vec3(0.95, 0.87, 0.67);
+            vec3 cCream   = vec3(0.92, 0.85, 0.72);
+            vec3 cMist    = vec3(0.75, 0.73, 0.79);
+            vec3 cZenith  = vec3(0.56, 0.62, 0.72);
+            vec3 col = mix(cHorizon, cCream, smoothstep(0.0, 0.24, h));
+            col = mix(col, cMist, smoothstep(0.22, 0.58, h));
+            col = mix(col, cZenith, smoothstep(0.55, 1.0, h));
+            float s = clamp(dot(d, uSunDir), 0.0, 1.0);
+            col += vec3(0.26, 0.19, 0.08) * pow(s, 5.0);
+            col += vec3(0.32, 0.26, 0.14) * pow(s, 26.0);
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+        side: THREE.BackSide,
+        depthWrite: false,
+        toneMapped: true
+      });
+      worldGroup.add(new THREE.Mesh(domeGeo, domeMat));
+
+      const batch = new DabBatch();
+      const skyRad = 290;
+      const rings = Math.round(32 * Math.sqrt(density));
+      const baseSteps = Math.round(80 * Math.sqrt(density));
+
+      const skyWarm = [0xf7e3b2, 0xeed4a2, 0xfae9c3, 0xe4c694];
+      const skyCloud = [0xd4c8cf, 0xc4b8c7, 0xe2d3bd, 0xbab4c9];
+      const skyUpper = [0x9da7b8, 0xb2b9c7, 0xc9c6c4, 0x8e99ad];
+
+      for (let r = 0; r < rings; r++) {
+        const elevT = r / (rings - 1);
+        const elev = lerp(-0.02, Math.PI * 0.48, elevT);
+        const rr = Math.cos(elev) * skyRad;
+        const y = Math.sin(elev) * skyRad;
+        const steps = Math.max(12, Math.round(baseSteps * Math.cos(elev)));
+
+        for (let s = 0; s < steps; s++) {
+          const az = (s / steps) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+          const x = Math.cos(az) * rr;
+          const z = Math.sin(az) * rr;
+          const dir = new THREE.Vector3(x, y, z).normalize();
+          const sunAlign = clamp(dir.dot(SUN_DIR), 0, 1);
+
+          let hex;
+          if (elevT < 0.25) hex = rand() < 0.65 ? pick(skyWarm) : pick(skyCloud);
+          else if (elevT < 0.58) hex = rand() < 0.55 ? pick(skyCloud) : pick(skyWarm);
+          else hex = pick(skyUpper);
+
+          const col = varyColor(hex, 0.025, 0.07, 0.06);
+          if (sunAlign > 0.65) col.lerp(new THREE.Color(0xfff1cc), Math.pow(sunAlign, 5) * 0.55);
+
+          const mL = new THREE.Matrix4().lookAt(new THREE.Vector3(x, y, z), new THREE.Vector3(0, 0, 0), UP);
+          const q = new THREE.Quaternion().setFromRotationMatrix(mL);
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (rand() - 0.5) * 0.22));
+
+          const sx = (26 + rand() * 22) * (1.18 - elevT * 0.3);
+          const sy = 4.6 + rand() * 4.4;
+          batch.add(new THREE.Vector3(x, y, z), q, sx, sy, col, 0.2);
+        }
+      }
+
+      // Soft horizon lilac-lavender & warm golden afternoon cloud banks
+      const cloudClusters = Math.round(24 * density);
+      for (let c = 0; c < cloudClusters; c++) {
+        const az = rand() * Math.PI * 2;
+        const elev = 0.06 + rand() * 0.26;
+        const dist = 235 + rand() * 35;
+        const center = new THREE.Vector3(
+          Math.cos(az) * Math.cos(elev) * dist,
+          Math.sin(elev) * dist,
+          Math.sin(az) * Math.cos(elev) * dist
+        );
+        const strokes = Math.round((16 + rand() * 18) * density);
+        const isHorizonMist = elev < 0.13;
+        for (let k = 0; k < strokes; k++) {
+          const p = center.clone().add(
+            new THREE.Vector3((rand() - 0.5) * 52, (rand() - 0.5) * 7.5, (rand() - 0.5) * 28)
+          );
+          const mL = new THREE.Matrix4().lookAt(p, new THREE.Vector3(0, 0, 0), UP);
+          const q = new THREE.Quaternion().setFromRotationMatrix(mL);
+          const hex = isHorizonMist
+            ? pick([0xc6bdd4, 0xd4c6d9, 0xdfd3c4])
+            : pick([0xe6c89a, 0xcba984, 0xf2dbb0, 0xd8c2a8]);
+          batch.add(p, q, 18 + rand() * 18, 3.6 + rand() * 3.6, varyColor(hex, 0.02, 0.06, 0.05), 0.35);
+        }
+      }
+
+      worldGroup.add(batch.build(skyDabMat, false));
+      return batch.matrices.length;
+    }
+
+    function buildHarvestFieldAndLandmarks(density) {
+      const batch = new DabBatch();
+
+      // 1. Directional harvested wheatfield ground brushstrokes (following plow furrows!)
+      const groundDabs = Math.round(48000 * density);
+      const soilWarm = [0xc99c5b, 0xb8894c, 0xd9b06c, 0xa87a43, 0x9c6e3d, 0xe2be79];
+      const soilShadow = [0x825d36, 0x6f5132, 0x946e42];
+
+      for (let i = 0; i < groundDabs; i++) {
+        const r = Math.sqrt(rand()) * 116;
+        const ang = rand() * Math.PI * 2;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = terrainHeight(x, z);
+        const n = terrainNormal(x, z);
+
+        // Furrow strips run roughly along Z with painterly diagonal cross-hatching
+        const furrow = Math.sin(x * 0.62);
+        const hex = furrow < -0.25 && rand() < 0.48 ? pick(soilShadow) : pick(soilWarm);
+        const col = varyColor(hex, 0.02, 0.08, 0.07);
+        const yaw = (rand() < 0.72 ? 0.14 : Math.PI * 0.5) + (rand() - 0.5) * 0.36;
+        const q = quatSurface(n, yaw, (rand() - 0.5) * 0.16);
+        const sx = 1.05 + rand() * 1.25;
+        const sy = 0.36 + rand() * 0.42;
+        batch.add(new THREE.Vector3(x, y + 0.04, z), q, sx, sy, col, 0.0);
+      }
+
+      // 2. Cut wheat stubble & golden straw stalks swaying gently in the afternoon wind
+      const stalkDabs = Math.round(42000 * density);
+      const strawLight = [0xe8c776, 0xdcb460, 0xf2d78d, 0xcfa452];
+      const strawOlive = [0x6e6a3c, 0x545431, 0x857845, 0x45472b];
+
+      for (let i = 0; i < stalkDabs; i++) {
+        const r = Math.sqrt(rand()) * 98;
+        const ang = rand() * Math.PI * 2;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = terrainHeight(x, z);
+
+        // Leave a slightly cleaner central harvested gleaning patch while keeping scattered stubble
+        const patchNoise = Math.sin(x * 0.09 + 0.4) * Math.cos(z * 0.085 - 0.5);
+        const isTall = patchNoise > 0.25 && rand() < 0.42;
+        const isDarkStalk = rand() < 0.34;
+        const col = varyColor(isDarkStalk ? pick(strawOlive) : pick(strawLight), 0.02, 0.07, 0.07);
+
+        const sx = 0.08 + rand() * 0.08;
+        const sy = isTall ? 0.68 + rand() * 0.56 : 0.32 + rand() * 0.36;
+        const q = quatUpright(rand() * Math.PI * 2, (rand() - 0.5) * 0.55, (rand() - 0.5) * 0.35);
+        batch.add(new THREE.Vector3(x, y + sy * 0.38, z), q, sx, sy, col, 0.45 + rand() * 0.45);
+      }
+
+      // 3. Iconic Towering French Haystacks (Meules) along the midground/horizon
+      const haystacks = [
+        { x: -18, z: 48, rx: 6.8, h: 8.6 },
+        { x: -3, z: 54, rx: 8.4, h: 10.2 },
+        { x: 24, z: 58, rx: 6.2, h: 7.8 },
+        { x: -46, z: 36, rx: 7.2, h: 8.8 },
+        { x: 52, z: 44, rx: 6.5, h: 8.0 }
+      ];
+
+      const haySun = [0xebbf63, 0xf5d17a, 0xdba952, 0xcf9944];
+      const hayShade = [0x7d5d38, 0x6b4f33, 0x916e42, 0x5c4632];
+      const hayCoreMat = new THREE.MeshBasicMaterial({ color: 0x7c5c37 });
+
+      for (const hs of haystacks) {
+        const baseY = terrainHeight(hs.x, hs.z) - 0.3;
+
+        // Solid warm-umber underpainting core inside each haystack so sky never leaks through
+        const bodyCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(hs.rx * 0.92, hs.rx * 0.84, hs.h * 0.5, 16),
+          hayCoreMat
+        );
+        bodyCore.position.set(hs.x, baseY + hs.h * 0.25, hs.z);
+        worldGroup.add(bodyCore);
+
+        const capCore = new THREE.Mesh(
+          new THREE.ConeGeometry(hs.rx * 0.94, hs.h * 0.52, 16),
+          hayCoreMat
+        );
+        capCore.position.set(hs.x, baseY + hs.h * 0.74, hs.z);
+        worldGroup.add(capCore);
+
+        const count = Math.round(680 * density);
+        for (let i = 0; i < count; i++) {
+          const hFrac = rand();
+          let rad;
+          if (hFrac < 0.48) {
+            // Slightly flared cylindrical lower stack
+            rad = hs.rx * lerp(0.88, 1.04, hFrac / 0.48);
+          } else {
+            // Classic French conical thatched cap
+            const roofT = (hFrac - 0.48) / 0.52;
+            rad = hs.rx * 1.06 * Math.pow(1.0 - roofT, 0.82);
+          }
+          const ang = rand() * Math.PI * 2;
+          const shell = 0.9 + rand() * 0.14;
+          const x = hs.x + Math.cos(ang) * rad * shell;
+          const z = hs.z + Math.sin(ang) * rad * shell;
+          const y = baseY + hFrac * hs.h;
+          const out = new THREE.Vector3(Math.cos(ang), hFrac > 0.48 ? 0.55 : 0.05, Math.sin(ang)).normalize();
+          const lit = out.dot(SUN_DIR) > -0.05;
+          const col = varyColor(lit ? pick(haySun) : pick(hayShade), 0.02, 0.08, 0.07);
+          const q = quatUpright(Math.atan2(out.x, out.z), hFrac > 0.48 ? -0.5 : 0, (rand() - 0.5) * 0.35);
+          batch.add(new THREE.Vector3(x, y, z), q, 1.15 + rand() * 0.9, 0.52 + rand() * 0.4, col, 0.0);
+        }
+      }
+
+      // 4. Loaded Wooden Harvest Wagon + Distant Overseer on Horseback (Millet homage!)
+      buildHarvestWagon(batch, 16, 42, -0.35, density);
+      buildDistantOverseer(batch, 32, 46, density);
+
+      // 5. Distant Normandy Village Farmhouses & Hedgerow Poplars along the far horizon
+      const cottages = [
+        { x: -34, z: 74, w: 9, h: 4.5, d: 6, yaw: 0.2 },
+        { x: -20, z: 79, w: 7.5, h: 4.0, d: 5.5, yaw: -0.15 },
+        { x: 42, z: 76, w: 10, h: 4.8, d: 6.2, yaw: 0.35 },
+        { x: 58, z: 72, w: 7.2, h: 3.8, d: 5.0, yaw: -0.25 }
+      ];
+      for (const ct of cottages) {
+        buildCottage(batch, ct, density);
+      }
+
+      // Hedgerow & poplar trees framing the far distant plain (leaving the foreground wide & open!)
+      const treeCount = Math.round(46 * density);
+      const treeGreens = [0x4c5938, 0x5e693e, 0x3f4a33, 0x737544, 0x877d48];
+      const treeSun = [0x9e8f4e, 0xb59c54, 0x7d8045];
+      for (let t = 0; t < treeCount; t++) {
+        const ang = (t / treeCount) * Math.PI * 2 + (rand() - 0.5) * 0.12;
+        const r = 74 + rand() * 44;
+        const tx = Math.cos(ang) * r;
+        const tz = Math.sin(ang) * r;
+        const baseY = terrainHeight(tx, tz);
+        const s = 0.85 + rand() * 0.75;
+        const isPoplar = rand() < 0.45;
+        const dabs = Math.round((isPoplar ? 65 : 85) * density);
+
+        // Trunk
+        for (let k = 0; k < 10; k++) {
+          batch.add(
+            new THREE.Vector3(tx + (rand() - 0.5) * 0.3, baseY + (k / 9) * 4.5 * s, tz + (rand() - 0.5) * 0.3),
+            quatUpright(rand() * Math.PI),
+            0.55 * s,
+            1.1 * s,
+            varyColor(0x4f3d2e, 0.02, 0.06, 0.06),
+            0.0
+          );
+        }
+        // Canopy
+        for (let k = 0; k < dabs; k++) {
+          let lx, ly, lz;
+          if (isPoplar) {
+            const hf = rand();
+            const prof = Math.sin(hf * Math.PI);
+            const rad = Math.sqrt(rand()) * 2.1 * s * prof + 0.25;
+            const a = rand() * Math.PI * 2;
+            lx = tx + Math.cos(a) * rad;
+            lz = tz + Math.sin(a) * rad;
+            ly = baseY + 2.2 * s + hf * 10.5 * s;
+          } else {
+            const phi = Math.acos(2 * rand() - 1);
+            const theta = rand() * Math.PI * 2;
+            const rad = Math.cbrt(rand()) * 4.2 * s;
+            lx = tx + Math.sin(phi) * Math.cos(theta) * rad;
+            lz = tz + Math.sin(phi) * Math.sin(theta) * rad;
+            ly = baseY + 5.2 * s + Math.cos(phi) * rad * 0.72;
+          }
+          const lit = new THREE.Vector3(lx - tx, ly - (baseY + 4 * s), lz - tz).normalize().dot(SUN_DIR) > 0;
+          const col = varyColor(lit ? pick(treeSun) : pick(treeGreens), 0.02, 0.07, 0.07);
+          batch.add(
+            new THREE.Vector3(lx, ly, lz),
+            quatUpright(rand() * Math.PI * 2, (rand() - 0.5) * 0.9, (rand() - 0.5) * 0.8),
+            1.35 * s,
+            0.85 * s,
+            col,
+            0.35
+          );
+        }
+      }
+
+      // 6. Rustic Wooden Fence & Harvested Bundled Sheaves resting in midground
+      for (let f = 0; f < 14; f++) {
+        const fx = -32 + f * 3.8;
+        const fz = 34 + Math.sin(f * 0.35) * 2.5;
+        const fy = terrainHeight(fx, fz);
+        for (let k = 0; k < 6; k++) {
+          batch.add(
+            new THREE.Vector3(fx, fy + k * 0.22, fz),
+            quatUpright(rand() * Math.PI),
+            0.22,
+            0.3,
+            varyColor(0x634935, 0.02, 0.06, 0.06),
+            0.0
+          );
+        }
+        if (f < 13) {
+          for (let r = 0; r < 10; r++) {
+            const frac = r / 9;
+            const rx = lerp(fx, -32 + (f + 1) * 3.8, frac);
+            const rz = lerp(fz, 34 + Math.sin((f + 1) * 0.35) * 2.5, frac);
+            const ry = terrainHeight(rx, rz);
+            batch.add(
+              new THREE.Vector3(rx, ry + 0.78, rz),
+              quatUpright(0.05),
+              0.68,
+              0.18,
+              varyColor(0x785940, 0.02, 0.06, 0.06),
+              0.0
+            );
+          }
+        }
+      }
+
+      worldGroup.add(batch.build(worldDabMat, false));
+      return batch.matrices.length;
+    }
+
+    function buildHarvestWagon(batch, cx, cz, yaw, density) {
+      const baseY = terrainHeight(cx, cz);
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const toW = (lx, ly, lz) =>
+        new THREE.Vector3(cx + lx * cosY + lz * sinY, baseY + ly, cz - lx * sinY + lz * cosY);
+
+      // Wooden wheels (4 spoked wheels)
+      const wheelCols = [0x523929, 0x6b4b35, 0x3d2a1e];
+      for (const sx of [-1.6, 1.6]) {
+        for (const sz of [-2.0, 2.0]) {
+          for (let k = 0; k < 22; k++) {
+            const a = (k / 22) * Math.PI * 2;
+            const p = toW(sx, 0.95 + Math.sin(a) * 0.9, sz + Math.cos(a) * 0.9);
+            batch.add(p, quatUpright(yaw + Math.PI / 2, a, 0), 0.34, 0.16, varyColor(pick(wheelCols)), 0.0);
+          }
+        }
+      }
+      // Wagon wooden bed
+      for (let i = 0; i < Math.round(90 * density); i++) {
+        const p = toW((rand() - 0.5) * 3.2, 1.15 + rand() * 0.7, (rand() - 0.5) * 5.4);
+        batch.add(p, quatUpright(yaw + (rand() - 0.5) * 0.3), 0.85, 0.32, varyColor(pick(wheelCols)), 0.0);
+      }
+      // Towering golden hay mound piled onto the cart
+      for (let i = 0; i < Math.round(280 * density); i++) {
+        const phi = Math.acos(2 * rand() - 1);
+        const theta = rand() * Math.PI * 2;
+        const rad = 0.82 + rand() * 0.2;
+        const p = toW(
+          Math.sin(phi) * Math.cos(theta) * 2.1 * rad,
+          2.65 + Math.cos(phi) * 1.45 * rad,
+          Math.sin(phi) * Math.sin(theta) * 3.3 * rad
+        );
+        const col = varyColor(pick([0xe8bc64, 0xf2cf7e, 0xc99648, 0x9c733d]), 0.02, 0.07, 0.07);
+        batch.add(p, quatUpright(rand() * Math.PI, (rand() - 0.5) * 0.7, 0), 0.95, 0.46, col, 0.0);
+      }
+    }
+
+    function buildDistantOverseer(batch, cx, cz, density) {
+      // Distant silhouetted figure on horseback overlooking the harvest (a classic Millet detail!)
+      const baseY = terrainHeight(cx, cz);
+      const count = Math.round(95 * density);
+      for (let i = 0; i < count; i++) {
+        const isRider = i > count * 0.65;
+        const x = cx + (rand() - 0.5) * (isRider ? 0.7 : 1.9);
+        const y = baseY + (isRider ? 2.1 + rand() * 1.1 : 0.6 + rand() * 1.5);
+        const z = cz + (rand() - 0.5) * (isRider ? 0.7 : 0.9);
+        const col = varyColor(isRider ? pick([0x40383a, 0x5c4f44]) : pick([0x7a5236, 0x593a28, 0x996b47]), 0.02, 0.06, 0.06);
+        batch.add(new THREE.Vector3(x, y, z), quatUpright(rand() * Math.PI), 0.45, 0.34, col, 0.0);
+      }
+    }
+
+    function buildCottage(batch, ct, density) {
+      const baseY = terrainHeight(ct.x, ct.z) - 0.2;
+      const wallCols = [0xdfd0b4, 0xcab89c, 0xb8a690, 0x9c8e82];
+      const roofCols = [0x8c4e38, 0x734234, 0xa35e43, 0x633b32];
+      const cosY = Math.cos(ct.yaw);
+      const sinY = Math.sin(ct.yaw);
+      const toW = (lx, ly, lz) =>
+        new THREE.Vector3(ct.x + lx * cosY + lz * sinY, baseY + ly, ct.z - lx * sinY + lz * cosY);
+
+      const wallDabs = Math.round(110 * density);
+      for (let i = 0; i < wallDabs; i++) {
+        const face = Math.floor(rand() * 4);
+        let lx, lz;
+        if (face === 0) { lx = (rand() - 0.5) * ct.w; lz = ct.d * 0.5; }
+        else if (face === 1) { lx = (rand() - 0.5) * ct.w; lz = -ct.d * 0.5; }
+        else if (face === 2) { lx = ct.w * 0.5; lz = (rand() - 0.5) * ct.d; }
+        else { lx = -ct.w * 0.5; lz = (rand() - 0.5) * ct.d; }
+        const ly = rand() * ct.h;
+        batch.add(toW(lx, ly, lz), quatUpright(ct.yaw + (face >= 2 ? Math.PI / 2 : 0)), 1.35, 0.78, varyColor(pick(wallCols)), 0.0);
+      }
+      const roofDabs = Math.round(95 * density);
+      for (let i = 0; i < roofDabs; i++) {
+        const side = rand() < 0.5 ? -1 : 1;
+        const f = rand();
+        const lx = (rand() - 0.5) * (ct.w + 0.6);
+        const lz = side * (1 - f) * (ct.d * 0.55);
+        const ly = ct.h + f * 2.8;
+        batch.add(toW(lx, ly, lz), quatUpright(ct.yaw, side * 0.65, 0), 1.3, 0.7, varyColor(pick(roofCols)), 0.0);
+      }
+    }
+
+    // Drifting sunlit golden pollen & chaff motes
+    function buildPollenMotes(density) {
+      const count = Math.round(320 * density);
+      const pos = new Float32Array(count * 3);
+      const seed = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const r = 4 + Math.sqrt(rand()) * 68;
+        const a = rand() * Math.PI * 2;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        pos[i * 3] = x;
+        pos[i * 3 + 1] = terrainHeight(x, z) + 0.5 + rand() * 5.2;
+        pos[i * 3 + 2] = z;
+        seed[i * 3] = rand() * Math.PI * 2;
+        seed[i * 3 + 1] = 0.5 + rand() * 1.1;
+        seed[i * 3 + 2] = 0.4 + rand() * 0.8;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime },
+        vertexShader: /* glsl */ `
+          attribute vec3 aSeed;
+          uniform float uTime;
+          varying float vA;
+          void main() {
+            vec3 p = position;
+            p.x += sin(uTime * aSeed.y * 0.5 + aSeed.x) * 1.4;
+            p.y += cos(uTime * aSeed.y * 0.7 + aSeed.x * 1.5) * 0.45;
+            p.z += cos(uTime * aSeed.y * 0.45 - aSeed.x) * 1.2;
+            vA = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * 1.8 * aSeed.z + aSeed.x * 2.5));
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp(32.0 / max(1.0, -mv.z), 1.8, 7.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vA;
+          void main() {
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float a = smoothstep(0.5, 0.08, d) * vA;
+            gl_FragColor = vec4(1.0, 0.90, 0.62, a * 0.75);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      worldGroup.add(new THREE.Points(geo, mat));
+    }
+
+    // -------------------------------------------------------------------------
+    // Collectible Golden Wheat Clusters (Gleanable Sheaves)
+    // -------------------------------------------------------------------------
+    const wheatClusters = [];
+    const WHEAT_TARGET = 42;
+
+    function makeWheatClusterMesh() {
+      const batch = new DabBatch();
+      const headCols = [0xffdf78, 0xf2c252, 0xffeaa0, 0xe3ac44];
+      const stemCols = [0xb88f46, 0x99793d, 0xcba152];
+      // Cluster of 14 sunlit golden ears of wheat bowing gracefully
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + rand() * 0.4;
+        const rad = rand() * 0.36;
+        const h = 0.55 + rand() * 0.38;
+        const lean = 0.25 + rand() * 0.35;
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        // Stem
+        batch.add(
+          new THREE.Vector3(x, h * 0.42, z),
+          quatUpright(ang, lean, 0),
+          0.1,
+          h * 0.85,
+          varyColor(pick(stemCols), 0.02, 0.06, 0.06),
+          0.65
+        );
+        // Plump golden wheat ear at tip
+        batch.add(
+          new THREE.Vector3(x + Math.sin(ang) * 0.08, h * 0.88, z + Math.cos(ang) * 0.08),
+          quatUpright(ang + 0.4, lean + 0.35, 0),
+          0.22,
+          0.32,
+          varyColor(pick(headCols), 0.02, 0.07, 0.05),
+          0.8
+        );
+      }
+      return batch.build(figureDabMat, false);
+    }
+
+    function placeWheatCluster(cluster, minR = 6, maxR = 46) {
+      let x = 0;
+      let z = 0;
+      for (let tries = 0; tries < 20; tries++) {
+        const r = minR + Math.sqrt(rand()) * (maxR - minR);
+        const a = rand() * Math.PI * 2;
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+        if (Math.hypot(x - 16, z - 42) < 6) continue; // Keep clear of wagon
+        break;
+      }
+      cluster.x = x;
+      cluster.z = z;
+      cluster.y = terrainHeight(x, z);
+      cluster.gleaned = false;
+      cluster.scaleAnim = 0.01;
+      cluster.mesh.visible = true;
+      cluster.mesh.position.set(x, cluster.y, z);
+    }
+
+    function initWheatClusters() {
+      clearGroup(wheatGroup);
+      wheatClusters.length = 0;
+      for (let i = 0; i < WHEAT_TARGET; i++) {
+        const mesh = makeWheatClusterMesh();
+        wheatGroup.add(mesh);
+        const cluster = { x: 0, z: 0, y: 0, gleaned: false, scaleAnim: 1, respawnTimer: 0, mesh };
+        // Place the first few clusters right ahead of the gleaners so Auto-mode starts gathering immediately!
+        if (i < 5) {
+          const x = (i - 2) * 3.8 + (rand() - 0.5) * 1.6;
+          const z = 4.5 + i * 3.4 + rand() * 1.5;
+          cluster.x = x;
+          cluster.z = z;
+          cluster.y = terrainHeight(x, z);
+          mesh.position.set(x, cluster.y, z);
+        } else {
+          placeWheatCluster(cluster, 6, 48);
+          cluster.scaleAnim = 1;
+        }
+        wheatClusters.push(cluster);
+      }
+    }
+
+    initWheatClusters();
+
+    // -------------------------------------------------------------------------
+    // Three Articulated Painterly Gleaners (Millet's Iconic Triad!)
+    // -------------------------------------------------------------------------
+    function buildEllipsoid(rx, ry, rz, count, palette, dabScale = 0.16, offset = [0, 0, 0]) {
+      const batch = new DabBatch();
+      for (let i = 0; i < count; i++) {
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(2 * rand() - 1);
+        const shell = 0.86 + rand() * 0.18;
+        const nx = Math.sin(phi) * Math.cos(theta);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(theta);
+        const pos = new THREE.Vector3(
+          offset[0] + nx * rx * shell,
+          offset[1] + ny * ry * shell,
+          offset[2] + nz * rz * shell
+        );
+        const normal = new THREE.Vector3(nx / (rx || 1), ny / (ry || 1), nz / (rz || 1)).normalize();
+        const q = quatSurface(normal, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
+        const col = varyColor(pick(palette), 0.02, 0.07, 0.07);
+        batch.add(pos, q, dabScale * (0.85 + rand() * 0.5), dabScale * (0.5 + rand() * 0.35), col, 0.0);
+      }
+      figureStrokes += count;
+      return batch.build(figureDabMat, false);
+    }
+
+    function buildSkirtCone(h, rTop, rBot, count, skirtPal, apronPal) {
+      const batch = new DabBatch();
+      for (let i = 0; i < count; i++) {
+        const t = rand(); // 0 = waist, 1 = hem
+        const ang = rand() * Math.PI * 2;
+        const pleat = 1.0 + 0.06 * Math.sin(ang * 7.0);
+        const r = lerp(rTop, rBot, Math.pow(t, 0.85)) * pleat * (0.9 + rand() * 0.14);
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = -t * h;
+        // Front apron faces +Z
+        const isApron = Math.sin(ang) > 0.25 && t < 0.86;
+        const col = varyColor(pick(isApron ? apronPal : skirtPal), 0.02, 0.07, 0.07);
+        const normal = new THREE.Vector3(Math.cos(ang), 0.18, Math.sin(ang)).normalize();
+        const q = quatSurface(normal, Math.PI * 0.5 + (rand() - 0.5) * 0.4, 0);
+        batch.add(new THREE.Vector3(x, y, z), q, 0.22 + rand() * 0.1, 0.12 + rand() * 0.07, col, t * 0.12);
+      }
+      figureStrokes += count;
+      return batch.build(figureDabMat, false);
+    }
+
+    function createGleaner(style) {
+      const root = new THREE.Group();
+      scene.add(root);
+
+      // Hip / waist anchor at ~0.92m above ground
+      const hips = new THREE.Group();
+      hips.position.set(0, 0.92, 0);
+      root.add(hips);
+
+      // Long earthen pleated wool skirt + canvas gleaning apron
+      const skirt = buildSkirtCone(0.9, 0.23, 0.44, 340, style.skirt, style.apron);
+      hips.add(skirt);
+
+      // Wooden clogs / boots peeking beneath hem
+      const leftFoot = buildEllipsoid(0.08, 0.06, 0.14, 24, [0x3b2a1e, 0x4f3827], 0.1, [-0.12, -0.88, 0.04]);
+      const rightFoot = buildEllipsoid(0.08, 0.06, 0.14, 24, [0x3b2a1e, 0x4f3827], 0.1, [0.12, -0.88, 0.04]);
+      hips.add(leftFoot, rightFoot);
+
+      // Upper torso pivots at waist so she performs Millet's iconic deep gleaning stoop!
+      const torso = new THREE.Group();
+      torso.position.set(0, 0.04, 0);
+      hips.add(torso);
+
+      // Bodice / shawl + sleeves
+      torso.add(buildEllipsoid(0.24, 0.34, 0.18, 220, style.bodice, 0.18, [0, 0.32, 0]));
+      torso.add(buildEllipsoid(0.27, 0.16, 0.2, 110, style.shawl, 0.17, [0, 0.48, -0.02]));
+
+      // Head + signature tied Barbizon headscarf / kerchief
+      const head = new THREE.Group();
+      head.position.set(0, 0.68, 0.02);
+      torso.add(head);
+      head.add(buildEllipsoid(0.12, 0.14, 0.13, 64, [0xdca882, 0xc7926f, 0xe6b894], 0.11, [0, 0.06, 0.02]));
+      // Kerchief wrap & knotted tail at back of head
+      head.add(buildEllipsoid(0.15, 0.14, 0.16, 105, style.kerchief, 0.13, [0, 0.11, -0.02]));
+      head.add(buildEllipsoid(0.09, 0.09, 0.11, 36, style.kerchief, 0.11, [0, 0.02, -0.15]));
+
+      // Articulated Arms
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.25, 0.5, 0.02);
+        torso.add(shoulder);
+        shoulder.add(buildEllipsoid(0.075, 0.19, 0.075, 48, style.sleeve, 0.13, [0, -0.16, 0]));
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.32, 0);
+        shoulder.add(elbow);
+        elbow.add(buildEllipsoid(0.065, 0.16, 0.065, 40, [0xdca882, 0xc99472], 0.11, [0, -0.14, 0.02]));
+        return { shoulder, elbow };
+      }
+
+      const leftArm = makeArm(-1);
+      const rightArm = makeArm(1);
+
+      // Golden sheaf of gleaned wheat tucked at her waist/apron (scales up as you glean!)
+      const sheaf = buildEllipsoid(0.18, 0.09, 0.26, 48, [0xf5d178, 0xe3b14f, 0xffe49c], 0.14, [0.22, 0.04, 0.16]);
+      sheaf.scale.setScalar(0.35);
+      hips.add(sheaf);
+
+      return {
+        root,
+        hips,
+        torso,
+        head,
+        leftArm,
+        rightArm,
+        leftFoot,
+        rightFoot,
+        sheaf,
+        x: style.startX,
+        z: style.startZ,
+        y: terrainHeight(style.startX, style.startZ),
+        yaw: 0,
+        speed: 0,
+        hopY: 0,
+        hopVy: 0,
+        airborne: false,
+        walkPhase: rand() * Math.PI * 2,
+        gatherTimer: 0,
+        baseStoop: style.baseStoop,
+        offsetSide: style.offsetSide,
+        offsetBack: style.offsetBack
+      };
+    }
+
+    // Authentic Millet color palette for the three peasant women:
+    // Left: Terracotta / Rust-Red kerchief | Center (Lead): Slate-Blue kerchief | Right: Golden-Ochre kerchief
+    const gleaners = [
+      createGleaner({
+        name: 'Left',
+        startX: -1.85,
+        startZ: -0.35,
+        offsetSide: -1.85,
+        offsetBack: -0.35,
+        baseStoop: 0.52,
+        kerchief: [0xb84635, 0x9e382b, 0xcf5a42, 0x872d25],
+        shawl: [0xd9ccb2, 0xc4b59b, 0xe6dac2],
+        bodice: [0x9e4b38, 0xb55e45, 0x853e30],
+        sleeve: [0xdfd2ba, 0xc7b9a1],
+        skirt: [0x3d332c, 0x4f433a, 0x2e2621, 0x5c4f44],
+        apron: [0x6e5946, 0x5c4a3b, 0x806954]
+      }),
+      createGleaner({
+        name: 'Center (Lead)',
+        startX: 0,
+        startZ: 0,
+        offsetSide: 0,
+        offsetBack: 0,
+        baseStoop: 0.42,
+        kerchief: [0x3f5878, 0x516e91, 0x324763, 0x6280a3],
+        shawl: [0x4c6585, 0x3b5270, 0x5f7a9c],
+        bodice: [0x405470, 0x526987, 0x34465e],
+        sleeve: [0xdcd1bc, 0xc8bca6],
+        skirt: [0x363438, 0x47454a, 0x29272b, 0x575257],
+        apron: [0x786552, 0x665545, 0x8a7560]
+      }),
+      createGleaner({
+        name: 'Right',
+        startX: 1.9,
+        startZ: -0.4,
+        offsetSide: 1.9,
+        offsetBack: -0.4,
+        baseStoop: 0.2,
+        kerchief: [0xd4a448, 0xe3b85d, 0xb88b37, 0xc99a42],
+        shawl: [0xe0d1b4, 0xcfbe9f, 0xebe0c8],
+        bodice: [0xc49c54, 0xd4ae66, 0xa88444],
+        sleeve: [0xe3d6be, 0xcfc2a9],
+        skirt: [0x42382f, 0x54483d, 0x332b24, 0x635547],
+        apron: [0x826d52, 0x6e5c45, 0x947e62]
+      })
+    ];
+
+    const lead = gleaners[1];
+
+    // -------------------------------------------------------------------------
+    // Dynamic Sunlit Chaff & Wheat-Gather Burst Particles
+    // -------------------------------------------------------------------------
+    const P_COUNT = 96;
+    const pGeo = dabGeo.clone();
+    pGeo.setAttribute('aWind', new THREE.InstancedBufferAttribute(new Float32Array(P_COUNT), 1));
+    const pMesh = new THREE.InstancedMesh(pGeo, figureDabMat, P_COUNT);
+    pMesh.frustumCulled = false;
+    scene.add(pMesh);
+
+    const particles = [];
+    for (let i = 0; i < P_COUNT; i++) {
+      particles.push({ active: false, life: 0, maxLife: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), scale: 0.2, rot: 0 });
+      pMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+      pMesh.setColorAt(i, new THREE.Color(0xf5d47a));
+    }
+    pMesh.instanceMatrix.needsUpdate = true;
+    pMesh.instanceColor.needsUpdate = true;
+
+    let pCur = 0;
+    function spawnChaffBurst(origin, count = 16) {
+      const cols = [0xffe38f, 0xf2c45e, 0xdca74c, 0xfff2c2];
+      for (let i = 0; i < count; i++) {
+        const idx = pCur;
+        pCur = (pCur + 1) % P_COUNT;
+        const p = particles[idx];
+        const ang = rand() * Math.PI * 2;
+        const spd = 0.6 + rand() * 1.9;
+        p.active = true;
+        p.life = 0;
+        p.maxLife = 0.75 + rand() * 0.55;
+        p.pos.set(origin.x + (rand() - 0.5) * 0.6, origin.y + 0.35 + rand() * 0.4, origin.z + (rand() - 0.5) * 0.6);
+        p.vel.set(Math.cos(ang) * spd, 1.4 + rand() * 2.1, Math.sin(ang) * spd);
+        p.scale = 0.22 + rand() * 0.16;
+        p.rot = rand() * Math.PI * 2;
+        pMesh.setColorAt(idx, varyColor(pick(cols), 0.02, 0.06, 0.05));
+      }
+      pMesh.instanceColor.needsUpdate = true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Gameplay State, Controls & Modes
+    // -------------------------------------------------------------------------
+    const state = {
+      mode: 'auto', // 'auto' | 'manual' | 'tour' | 'photo'
+      autoEnabled: true,
+      tourEnabled: false,
+      photoEnabled: false,
+      gleanedCount: 0,
+      autoTarget: null,
+      photoSamples: 0
+    };
+
+    const keys = { w: false, a: false, s: false, d: false, shift: false };
+
+    const camState = {
+      yawOffset: 0,
+      pitch: 0.23,
+      distance: 6.4,
+      targetDistance: 6.4,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0,
+      tourAngle: 0,
+      userOrbited: 0
+    };
+
+    // UI References
+    const elProg = document.getElementById('prog');
+    const elLoader = document.getElementById('loader');
+    const elCnt = document.getElementById('cnt');
+    const elTip = document.getElementById('gather-tip');
+    const elH1 = document.getElementById('hud-line1');
+    const elH2 = document.getElementById('hud-line2');
+    const elH3 = document.getElementById('hud-line3');
+    const elH5 = document.getElementById('hud-line5');
+    const selTier = document.getElementById('tier');
+    const bT = document.getElementById('bT');
+    const bP = document.getElementById('bP');
+    const bA = document.getElementById('bA');
+    const bH = document.getElementById('bH');
+
+    function syncModeButtons() {
+      bT.classList.toggle('active', state.tourEnabled);
+      bP.classList.toggle('active', state.photoEnabled);
+      bA.classList.toggle('active', state.autoEnabled);
+      document.body.classList.toggle('photo-mode', state.photoEnabled);
+      if (state.photoEnabled) state.mode = 'photo';
+      else if (state.tourEnabled) state.mode = 'tour';
+      else if (state.autoEnabled) state.mode = 'auto';
+      else state.mode = 'manual';
+    }
+
+    function setAuto(on) {
+      state.autoEnabled = on;
+      if (on) state.photoEnabled = false;
+      syncModeButtons();
+    }
+
+    function toggleTour() {
+      state.tourEnabled = !state.tourEnabled;
+      if (state.tourEnabled) state.photoEnabled = false;
+      syncModeButtons();
+    }
+
+    function togglePhoto() {
+      state.photoEnabled = !state.photoEnabled;
+      if (state.photoEnabled) {
+        state.tourEnabled = false;
+        state.photoSamples = 0;
+      }
+      syncModeButtons();
+    }
+
+    function toggleHud() {
+      const hidden = document.body.classList.toggle('hud-hidden');
+      bH.classList.toggle('active', !hidden);
+    }
+
+    function incrementGleaned(worldPos) {
+      state.gleanedCount += 1;
+      elCnt.textContent = `Gleaned: ${state.gleanedCount}`;
+      elCnt.classList.remove('pulse');
+      void elCnt.offsetWidth;
+      elCnt.classList.add('pulse');
+      setTimeout(() => elCnt.classList.remove('pulse'), 240);
+      spawnChaffBurst(worldPos, 18);
+
+      // Grow the wheat bundle tucked in the gleaners' aprons subtly
+      const sheafScale = clamp(0.35 + state.gleanedCount * 0.045, 0.35, 1.15);
+      for (const g of gleaners) g.sheaf.scale.setScalar(sheafScale);
+    }
+
+    function findNearestWheat(x, z, maxDist = Infinity) {
+      let best = null;
+      let bestD = maxDist;
+      for (const w of wheatClusters) {
+        if (w.gleaned) continue;
+        const d = Math.hypot(w.x - x, w.z - z);
+        if (d < bestD) {
+          bestD = d;
+          best = w;
+        }
+      }
+      return best ? { cluster: best, dist: bestD } : null;
+    }
+
+    function attemptGather(actor) {
+      if (actor.gatherTimer > 0) return false;
+      const found = findNearestWheat(actor.x, actor.z, 2.75);
+      if (!found) {
+        // Even if no sheaf right at feet, allow an expressive stoop gesture for the player
+        if (actor === lead) actor.gatherTimer = 0.95;
+        return false;
+      }
+      const w = found.cluster;
+      w.gleaned = true;
+      w.respawnTimer = 14 + rand() * 10;
+      w.mesh.visible = false;
+      actor.gatherTimer = 1.15;
+      // Face the gathered wheat smoothly
+      actor.yaw = Math.atan2(w.x - actor.x, w.z - actor.z);
+      incrementGleaned(new THREE.Vector3(w.x, w.y, w.z));
+      return true;
+    }
+
+    function triggerHop() {
+      if (!lead.airborne) {
+        lead.airborne = true;
+        lead.hopVy = 5.4;
+      }
+    }
+
+    // Keyboard & UI Events
+    window.addEventListener('keydown', (e) => {
+      const c = e.code;
+      if (c === 'KeyW' || c === 'ArrowUp') { keys.w = true; setAuto(false); }
+      else if (c === 'KeyS' || c === 'ArrowDown') { keys.s = true; setAuto(false); }
+      else if (c === 'KeyA' || c === 'ArrowLeft') { keys.a = true; setAuto(false); }
+      else if (c === 'KeyD' || c === 'ArrowRight') { keys.d = true; setAuto(false); }
+      else if (c === 'ShiftLeft' || c === 'ShiftRight') { keys.shift = true; }
+      else if (c === 'Space') { e.preventDefault(); setAuto(false); triggerHop(); }
+      else if (c === 'KeyF') { setAuto(false); attemptGather(lead); }
+      else if (c === 'KeyT') { toggleTour(); }
+      else if (c === 'KeyP') { togglePhoto(); }
+      else if (c === 'KeyG') { setAuto(!state.autoEnabled); }
+      else if (c === 'KeyH') { toggleHud(); }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const c = e.code;
+      if (c === 'KeyW' || c === 'ArrowUp') keys.w = false;
+      else if (c === 'KeyS' || c === 'ArrowDown') keys.s = false;
+      else if (c === 'KeyA' || c === 'ArrowLeft') keys.a = false;
+      else if (c === 'KeyD' || c === 'ArrowRight') keys.d = false;
+      else if (c === 'ShiftLeft' || c === 'ShiftRight') keys.shift = false;
+    });
+
+    bT.addEventListener('click', toggleTour);
+    bP.addEventListener('click', togglePhoto);
+    bA.addEventListener('click', () => setAuto(!state.autoEnabled));
+    bH.addEventListener('click', toggleHud);
+    document.getElementById('t-gather').addEventListener('click', () => { setAuto(false); attemptGather(lead); });
+    document.getElementById('t-hop').addEventListener('click', () => { setAuto(false); triggerHop(); });
+
+    selTier.addEventListener('change', () => {
+      currentTier = selTier.value;
+      rebuildWorld(currentTier);
+    });
+
+    // Pointer orbit & wheel/pinch zoom
+    const domEl = renderer.domElement;
+    domEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      camState.dragging = true;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+      if (state.tourEnabled) {
+        state.tourEnabled = false;
+        syncModeButtons();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!camState.dragging) return;
+      const dx = e.clientX - camState.lastX;
+      const dy = e.clientY - camState.lastY;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+      camState.yawOffset -= dx * 0.0065;
+      camState.pitch = clamp(camState.pitch + dy * 0.005, 0.04, 1.05);
+      camState.userOrbited = 3.2;
+    });
+
+    window.addEventListener('pointerup', () => { camState.dragging = false; });
+
+    domEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.0055, 3.2, 20.0);
+    }, { passive: false });
+
+    domEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        camState.dragging = false;
+        camState.pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    domEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (camState.pinchDist > 0) {
+          camState.targetDistance = clamp(camState.targetDistance - (d - camState.pinchDist) * 0.02, 3.2, 20.0);
+        }
+        camState.pinchDist = d;
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------------------------------------------------------------
+    // World Rebuild Pipeline
+    // -------------------------------------------------------------------------
+    function rebuildWorld(tier) {
+      const density = densityForTier(tier);
+      elProg.style.opacity = '1';
+      elProg.style.width = '40%';
+      elLoader.classList.remove('hidden');
+
+      requestAnimationFrame(() => {
+        clearGroup(worldGroup);
+        buildUnderpaintingGround();
+        const skyStrokes = buildMilletSky(density);
+        elProg.style.width = '75%';
+        const fieldStrokes = buildHarvestFieldAndLandmarks(density);
+        buildPollenMotes(density);
+        totalStrokes = skyStrokes + fieldStrokes + figureStrokes + WHEAT_TARGET * 28;
+        elH2.textContent = `strokes ${totalStrokes.toLocaleString()}`;
+        elH3.textContent = `tier ${tier} · ${renderer.domElement.width}x${renderer.domElement.height}`;
+        elProg.style.width = '100%';
+        setTimeout(() => {
+          elLoader.classList.add('hidden');
+          elProg.style.opacity = '0';
+        }, 180);
+      });
+    }
+
+    rebuildWorld('Auto');
+
+    // -------------------------------------------------------------------------
+    // Simulation Update (Gleaners Triad, Companion Formation, Wheat Respawn)
+    // -------------------------------------------------------------------------
+    function updateSimulation(dt, elapsed) {
+      // Respawn gleaned wheat clusters softly across the field
+      for (const w of wheatClusters) {
+        if (w.gleaned) {
+          w.respawnTimer -= dt;
+          if (w.respawnTimer <= 0) placeWheatCluster(w, 12, 48);
+        } else if (w.scaleAnim < 1) {
+          w.scaleAnim = Math.min(1, w.scaleAnim + dt * 1.8);
+          w.mesh.scale.setScalar(w.scaleAnim);
+        }
+      }
+
+      // Freeze character motion in Photo showcase mode (camera stays free to orbit!)
+      if (state.photoEnabled) {
+        state.photoSamples = Math.min(32, state.photoSamples + 1);
+        return;
+      }
+
+      // 1. Lead Gleaner Movement (Auto or Manual)
+      if (lead.gatherTimer > 0) {
+        lead.gatherTimer -= dt;
+        lead.speed = lerp(lead.speed, 0, dt * 8);
+      } else if (state.autoEnabled) {
+        // Autonomous gleaning: seek nearest golden wheat cluster & stoop to gather it
+        if (!state.autoTarget || state.autoTarget.gleaned) {
+          const found = findNearestWheat(lead.x, lead.z);
+          state.autoTarget = found ? found.cluster : null;
+        }
+        if (state.autoTarget) {
+          const dx = state.autoTarget.x - lead.x;
+          const dz = state.autoTarget.z - lead.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 1.65) {
+            attemptGather(lead);
+            state.autoTarget = null;
+          } else {
+            const targetYaw = Math.atan2(dx, dz);
+            lead.yaw += angleDiff(lead.yaw, targetYaw) * clamp(dt * 3.4, 0, 1);
+            lead.speed = lerp(lead.speed, 2.35, dt * 3.0);
+          }
+        }
+      } else {
+        // Manual WASD walking (camera-relative intuitive movement!)
+        const camForwardYaw = lead.yaw + camState.yawOffset;
+        const moveF = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
+        const moveR = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+        const maxSpd = keys.shift ? 5.6 : 2.95;
+
+        if (moveF !== 0 || moveR !== 0) {
+          const inputAng = Math.atan2(-moveR, moveF);
+          const worldTargetYaw = camForwardYaw + inputAng;
+          lead.yaw += angleDiff(lead.yaw, worldTargetYaw) * clamp(dt * 7.5, 0, 1);
+          lead.speed = lerp(lead.speed, maxSpd, dt * 6.5);
+        } else {
+          lead.speed = lerp(lead.speed, 0, dt * 6.0);
+          if (lead.speed < 0.04) lead.speed = 0;
+        }
+      }
+
+      // Advance lead position & keep within open harvest plain
+      lead.x += Math.sin(lead.yaw) * lead.speed * dt;
+      lead.z += Math.cos(lead.yaw) * lead.speed * dt;
+      const rLead = Math.hypot(lead.x, lead.z);
+      if (rLead > 56) {
+        lead.x *= 56 / rLead;
+        lead.z *= 56 / rLead;
+      }
+
+      if (lead.airborne) {
+        lead.hopVy -= 16.5 * dt;
+        lead.hopY += lead.hopVy * dt;
+        if (lead.hopY <= 0) {
+          lead.hopY = 0;
+          lead.hopVy = 0;
+          lead.airborne = false;
+        }
+      }
+      lead.y = terrainHeight(lead.x, lead.z) + lead.hopY;
+
+      // Show helpful gather prompt in Manual mode when near golden wheat
+      const nearLead = findNearestWheat(lead.x, lead.z, 2.75);
+      elTip.classList.toggle('show', !state.autoEnabled && !state.photoEnabled && !!nearLead && lead.gatherTimer <= 0);
+
+      // 2. Companion Gleaners (Left & Right) follow gracefully in Millet's side-by-side triad
+      const rightX = Math.cos(lead.yaw);
+      const rightZ = -Math.sin(lead.yaw);
+      const fwdX = Math.sin(lead.yaw);
+      const fwdZ = Math.cos(lead.yaw);
+
+      for (const comp of [gleaners[0], gleaners[2]]) {
+        if (comp.gatherTimer > 0) {
+          comp.gatherTimer -= dt;
+          comp.speed = lerp(comp.speed, 0, dt * 8);
+        } else {
+          // If a golden wheat sheaf is right beside a companion, she stoops to glean it too!
+          const nearComp = findNearestWheat(comp.x, comp.z, 1.55);
+          if (nearComp && (state.autoEnabled || lead.gatherTimer > 0.2)) {
+            attemptGather(comp);
+          } else {
+            const goalX = lead.x + rightX * comp.offsetSide + fwdX * comp.offsetBack;
+            const goalZ = lead.z + rightZ * comp.offsetSide + fwdZ * comp.offsetBack;
+            const dx = goalX - comp.x;
+            const dz = goalZ - comp.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.35) {
+              const targetYaw = Math.atan2(dx, dz);
+              comp.yaw += angleDiff(comp.yaw, targetYaw) * clamp(dt * 4.2, 0, 1);
+              comp.speed = lerp(comp.speed, clamp(d * 1.9, 0.5, 5.4), dt * 4.5);
+              comp.x += Math.sin(comp.yaw) * comp.speed * dt;
+              comp.z += Math.cos(comp.yaw) * comp.speed * dt;
+            } else {
+              comp.speed = lerp(comp.speed, 0, dt * 5.0);
+              comp.yaw += angleDiff(comp.yaw, lead.yaw) * clamp(dt * 3.0, 0, 1);
+            }
+          }
+        }
+        comp.y = terrainHeight(comp.x, comp.z);
+      }
+
+      // 3. Animate all three gleaners (walking stride + iconic Millet stoop-and-gather)
+      for (const g of gleaners) {
+        g.root.position.set(g.x, g.y, g.z);
+        g.root.rotation.y = g.yaw;
+
+        const walkAmp = clamp(g.speed / 3.2, 0, 1);
+        g.walkPhase += dt * (2.2 + g.speed * 2.4);
+        const ph = g.walkPhase;
+
+        // Smooth bell-curve stoop during gathering (peaks at ~1.18 rad forward bow!)
+        const gatherT = g.gatherTimer > 0 ? Math.sin(clamp(g.gatherTimer / 1.15, 0, 1) * Math.PI) : 0;
+        const targetStoop = g.baseStoop + gatherT * 0.98 + walkAmp * 0.1;
+
+        g.hips.position.y = 0.92 + Math.abs(Math.sin(ph)) * 0.045 * walkAmp - gatherT * 0.08;
+        g.hips.rotation.z = Math.sin(ph) * 0.05 * walkAmp;
+
+        g.torso.rotation.x = lerp(g.torso.rotation.x, targetStoop, dt * 8.5);
+        g.head.rotation.x = lerp(g.head.rotation.x, -targetStoop * 0.35 + Math.sin(elapsed * 1.4 + g.offsetSide) * 0.04, dt * 7);
+
+        // Right arm reaches down toward the golden stubble when gleaning; left arm gathers behind/at waist
+        const reachRight = -0.35 - gatherT * 0.95 + Math.sin(ph) * 0.32 * walkAmp;
+        const reachLeft = 0.25 + gatherT * 0.42 - Math.sin(ph) * 0.32 * walkAmp;
+        g.rightArm.shoulder.rotation.x = lerp(g.rightArm.shoulder.rotation.x, reachRight, dt * 10);
+        g.rightArm.elbow.rotation.x = lerp(g.rightArm.elbow.rotation.x, -0.35 - gatherT * 0.25, dt * 10);
+        g.leftArm.shoulder.rotation.x = lerp(g.leftArm.shoulder.rotation.x, reachLeft, dt * 10);
+        g.leftArm.elbow.rotation.x = lerp(g.leftArm.elbow.rotation.x, -0.55 - gatherT * 0.35, dt * 10);
+
+        g.leftFoot.position.z = 0.04 + Math.sin(ph) * 0.16 * walkAmp;
+        g.rightFoot.position.z = 0.04 - Math.sin(ph) * 0.16 * walkAmp;
+      }
+    }
+
+    function updateParticles(dt) {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3();
+      let dirty = false;
+      for (let i = 0; i < P_COUNT; i++) {
+        const p = particles[i];
+        if (!p.active) continue;
+        dirty = true;
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.active = false;
+          m.makeScale(0, 0, 0);
+          pMesh.setMatrixAt(i, m);
+          continue;
+        }
+        p.vel.y -= 3.2 * dt;
+        p.pos.addScaledVector(p.vel, dt);
+        const t = p.life / p.maxLife;
+        const sz = p.scale * Math.sin(t * Math.PI);
+        q.copy(camera.quaternion);
+        q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), p.rot + t * 2.5));
+        s.set(sz * 1.4, sz * 0.65, 1);
+        m.compose(p.pos, q, s);
+        pMesh.setMatrixAt(i, m);
+      }
+      if (dirty) pMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Initialize camera cleanly on terrain (no NaN!)
+    const startY = terrainHeight(lead.x, lead.z);
+    const camTarget = new THREE.Vector3(lead.x, startY + 1.25, lead.z);
+    const camPos = new THREE.Vector3(lead.x, startY + 2.7, lead.z - 6.4);
+
+    function updateCamera(dt) {
+      if (camState.userOrbited > 0 && !camState.dragging) {
+        camState.userOrbited -= dt;
+      } else if (!camState.dragging && !state.tourEnabled && !state.photoEnabled && lead.speed > 0.6) {
+        camState.yawOffset = lerp(camState.yawOffset, 0, dt * 0.75);
+      }
+
+      camState.distance = lerp(camState.distance, camState.targetDistance, dt * 5.0);
+
+      let yaw, pitch, dist;
+      if (state.tourEnabled) {
+        camState.tourAngle += dt * 0.22;
+        yaw = lead.yaw + Math.PI + camState.tourAngle;
+        pitch = 0.22 + Math.sin(camState.tourAngle * 0.7) * 0.1;
+        dist = 8.4 + Math.sin(camState.tourAngle * 0.5) * 2.4;
+      } else {
+        yaw = lead.yaw + Math.PI + camState.yawOffset;
+        pitch = camState.pitch;
+        dist = camState.distance;
+      }
+
+      const tx = lead.x;
+      const ty = lead.y + 1.25;
+      const tz = lead.z;
+
+      const dx = tx + Math.sin(yaw) * Math.cos(pitch) * dist;
+      const dz = tz + Math.cos(yaw) * Math.cos(pitch) * dist;
+      const minG = terrainHeight(dx, dz) + 0.85;
+      const dy = Math.max(minG, ty + Math.sin(pitch) * dist);
+
+      camPos.lerp(new THREE.Vector3(dx, dy, dz), clamp(dt * 6.5, 0, 1));
+      camTarget.lerp(new THREE.Vector3(tx, ty, tz), clamp(dt * 8.5, 0, 1));
+
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+    }
+
+    // -------------------------------------------------------------------------
+    // Main Render Loop
+    // -------------------------------------------------------------------------
+    let lastNow = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let hudTimer = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastNow) / 1000, 0.05);
+      lastNow = now;
+      const elapsed = now * 0.001;
+
+      if (!state.photoEnabled) {
+        sharedUniforms.uTime.value = elapsed;
+      }
+
+      updateSimulation(dt, elapsed);
+      updateParticles(dt);
+      updateCamera(dt);
+
+      renderer.render(scene, camera);
+
+      fpsAccum += dt;
+      fpsFrames += 1;
+      hudTimer += dt;
+      if (hudTimer >= 0.25) {
+        hudTimer = 0;
+        const modeText = state.photoEnabled ? `photo ${state.photoSamples}/32` : state.mode;
+        elH5.textContent = `mode ${modeText}`;
+        if (fpsAccum >= 0.5) {
+          const fps = Math.round(fpsFrames / fpsAccum);
+          elH1.textContent = `FPS ${fps} · scale ${dpr.toFixed(2)}`;
+          fpsAccum = 0;
+          fpsFrames = 0;
+        }
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
