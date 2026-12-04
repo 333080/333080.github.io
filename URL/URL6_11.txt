@@ -1,2 +1,2 @@
-Claude duet
-https://drluarn.github.io/
+Final Project: Fridge Chef AI
+https://m335033.github.io/fridgechef-standalone.html
