@@ -1,578 +1,2118 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="star">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>M12345678 Mediapipe Demo</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d1a">
+<title>Star Clash · Celestial Lab</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    width: 100%; height: 100%;
-    background: #05060f;
-    overflow: hidden;
-    font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
-    color: #fff;
-  }
-  #stage { position: relative; width: 100vw; height: 100vh; }
-
-  /* Particle canvas: full-screen background on top */
-  #particleCanvas {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
-    z-index: 2;
-    pointer-events: none;
-  }
-
-  /* Live camera feed + detection overlay (picture-in-picture, bottom right) */
-  #camWrap {
-    position: absolute;
-    right: 20px; bottom: 20px;
-    width: 420px;
-    aspect-ratio: 4 / 3;
-    border: 2px solid rgba(0, 255, 220, .6);
-    border-radius: 12px;
-    overflow: hidden;
-    z-index: 5;
-    box-shadow: 0 0 24px rgba(0, 255, 220, .35);
-    background: #000;
-  }
-  #video, #overlayCanvas {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
-    transform: scaleX(-1);   /* mirrored for a more intuitive view */
-  }
-  #overlayCanvas { z-index: 2; }
-
-  /* Title bar */
-  #titleBar {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    text-align: center;
-    padding: 14px 0 10px;
-    z-index: 10;
-    background: linear-gradient(180deg, rgba(5,6,15,.85), transparent);
-  }
-  #titleBar h1 {
-    font-size: 44px;
-    font-weight: 900;
-    letter-spacing: 6px;
-    background: linear-gradient(90deg, #00ffd0, #6a8dff, #ff6ad5, #ffd166, #00ffd0);
-    background-size: 300% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: flow 8s linear infinite;
-    text-shadow: 0 0 30px rgba(106, 141, 255, .25);
-  }
-  @keyframes flow { to { background-position: 300% 0; } }
-
-  /* Left-side info panel */
-  #infoPanel {
-    position: absolute;
-    left: 20px; bottom: 20px;
-    z-index: 10;
-    background: rgba(10, 14, 30, .72);
-    border: 1px solid rgba(120, 160, 255, .35);
-    border-radius: 12px;
-    padding: 16px 20px;
-    min-width: 300px;
-    backdrop-filter: blur(6px);
-    line-height: 1.9;
-    font-size: 15px;
-  }
-  #infoPanel .clock { font-size: 26px; font-weight: 700; color: #00ffd0; }
-  #infoPanel .date  { font-size: 17px; color: #9fb4ff; }
-  #infoPanel .row b { color: #ffd166; }
-  #handState.open   { color: #00ff88; font-weight: 700; }
-  #handState.closed { color: #ff5f7a; font-weight: 700; }
-  #handState.none   { color: #888; }
-
-  .bar {
-    width: 100%; height: 8px;
-    background: rgba(255,255,255,.12);
-    border-radius: 4px;
-    overflow: hidden;
-    margin-top: 2px;
-  }
-  .bar > i {
-    display: block; height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #00ffd0, #6a8dff);
-    border-radius: 4px;
-    transition: width .12s linear;
-  }
-
-  #loading {
-    position: absolute; inset: 0;
-    z-index: 99;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 16px;
-    background: #05060f;
-    font-size: 20px; letter-spacing: 2px;
-  }
-  .spinner {
-    width: 52px; height: 52px;
-    border: 4px solid rgba(0,255,208,.2);
-    border-top-color: #00ffd0;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
+:root{
+  color-scheme:dark;
+  --bg:#090d1a;
+  --panel:#121829;
+  --line:#283450;
+  --ink:#f8f5ee;
+  --muted:#a3b1cc;
+  --accent:#ffd166;
+  --blue:#7be0ff;
+  --halo:#4a3c1d;
+}
+[data-theme=classic]{--accent:#95e6c8;--halo:#24433f}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse at 82% 0%,#1f2650,transparent 55%),
+    radial-gradient(ellipse at 12% 18%,#1b183d,transparent 48%),
+    var(--bg);
+  color:var(--ink);
+  font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;
+}
+button,input{font:inherit}
+button{
+  cursor:pointer;
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:#ffffff06;
+  padding:9px 13px;
+  font-weight:650;
+}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible,#arena:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:4px;
+}
+button:hover:enabled{border-color:var(--accent);background:#ffffff0c}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#ffd16614}
+main{width:min(1240px,calc(100% - 48px));margin:30px auto}
+header,.row,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.eyebrow{font-size:11px;color:var(--accent);letter-spacing:.2em;font-weight:750;text-transform:uppercase}
+h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.055em;line-height:1.08;margin:7px 0 10px;font-weight:850}
+p,h2{margin:0}
+h2{font-size:16px}
+small,.muted{color:var(--muted)}
+.subhead{color:var(--muted);max-width:680px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:23px 0 18px}
+.badge{color:var(--muted);font-size:11px;letter-spacing:.08em;display:inline-flex;align-items:center;gap:7px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.arena-panel{padding:18px}
+.arena{
+  height:360px;
+  position:relative;
+  overflow:hidden;
+  border-radius:11px;
+  background:
+    radial-gradient(ellipse at 50% 45%,#162447,#0b1021 68%),
+    #080c18;
+  border:1px solid #26385a;
+}
+.arena:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background-image:
+    radial-gradient(1px 1px at 14% 22%,#ffffff88,transparent),
+    radial-gradient(1px 1px at 31% 71%,#bfe7ff77,transparent),
+    radial-gradient(1.5px 1.5px at 78% 18%,#ffe8a388,transparent),
+    radial-gradient(1px 1px at 64% 80%,#ffffff66,transparent),
+    radial-gradient(1.2px 1.2px at 88% 58%,#d8b4fe77,transparent),
+    linear-gradient(#8bb4ff05 1px,transparent 1px),
+    linear-gradient(90deg,#8bb4ff05 1px,transparent 1px);
+  background-size:100% 100%,100% 100%,100% 100%,100% 100%,100% 100%,40px 40px,40px 40px;
+  pointer-events:none;
+}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.arena-caption{position:absolute;left:16px;top:14px;z-index:1}
+.arena-caption small{display:block;font-size:10px;letter-spacing:.16em}
+.arena-caption strong{color:#ffe8a3;font-size:14px}
+.arena-bottom{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px;pointer-events:none}
+#technique{font-size:25px;font-weight:800;letter-spacing:-.035em}
+#techniqueNote{font-size:12px;color:#b2c7e0}
+#energyBadge{border:1px solid #ffd16655;padding:5px 8px;border-radius:6px;font-size:11px;color:#ffe8a3;white-space:nowrap}
+.arena-top{margin-bottom:12px;min-height:31px}
+#score{font-weight:750;color:var(--accent)}
+#matchInfo[hidden],#practiceInfo[hidden]{display:none}
+#matchInfo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#round{font-size:12px;color:var(--muted)}
+#reset{padding:5px 9px;font-size:12px}
+#reveal{font-size:25px;font-weight:800;position:absolute;right:16px;top:12px;z-index:1}
+.result-block{margin-top:14px;min-height:54px}
+#result{font-size:16px}
+#detail{font-size:12px;color:var(--muted);margin-top:4px}
+.telemetry{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}
+.metric-label{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.metric-label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{margin-top:7px;height:4px;background:#ffffff12;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:5px}
+.metric:last-child .bar i{background:var(--accent)}
+.camera-panel{padding:18px;display:flex;flex-direction:column;gap:13px}
+#camera{width:100%;background:var(--accent);color:#111824;border:0;padding:11px}
+#preview{aspect-ratio:4/3;position:relative;background:#0c1120;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+#video,#overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+#emptyCamera{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;text-align:center}
+#emptyCamera span{font-size:28px;opacity:.75;color:var(--accent)}
+#trackingState{font-size:12px;color:var(--blue)}
+progress{height:5px;width:100%;accent-color:var(--accent)}
+#hint{font-size:12px;color:var(--muted);min-height:36px;line-height:1.6}
+#cameraState{font-size:10px;letter-spacing:.08em;color:var(--muted)}
+.camera-note{border-top:1px solid var(--line);padding-top:12px;font-size:11px;color:var(--muted);margin-top:auto}
+.section-head{margin:24px 0 11px}
+.section-head h2{font-size:16px}
+.section-head small{font-size:11px}
+.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.move{display:flex;align-items:center;gap:13px;text-align:left;padding:14px 16px;background:var(--panel);border-radius:12px;min-width:0}
+.move .icon{font-size:27px;width:36px;flex-shrink:0;text-align:center}
+.move .copy{min-width:0;flex:1}
+.move strong{font-size:13px;display:block}
+.move small{font-size:11px;display:block;margin-top:3px;font-weight:400}
+.key{display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:4px;width:20px;height:23px;font-size:10px;color:var(--muted);flex-shrink:0}
+.seal{grid-column:1/-1;background:linear-gradient(100deg,#241e3f,var(--panel));min-height:65px}
+.seal .icon{width:65px;white-space:nowrap;font-size:24px}
+.seal strong{color:#e2c6ff}
+.seal-tag{color:#c9a8f5;font-size:10px;letter-spacing:.08em}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:17px}
+details{border:1px solid var(--line);border-radius:12px;padding:13px 16px;background:#ffffff02}
+summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+details p,details li{font-size:12px;color:var(--muted);line-height:1.7}
+details p{margin-top:12px}
+details ul{padding-left:18px;margin-bottom:0}
+label{display:block;font-size:12px;color:var(--muted);margin-top:13px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0}
+label span{float:right;color:var(--ink)}
+footer a{color:var(--accent);text-underline-offset:3px}
+footer{margin:22px 0;font-size:10px;letter-spacing:.04em;color:#8590a6;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.training-panel{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
+.training-panel h3{font-size:13px;margin:0}
+.drill-stats{font-size:11px;color:var(--muted)}
+.drill-stats b{color:var(--accent)}
+.training-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.training-controls button{font-size:11px;padding:7px 10px}
+.training-panel p{font-size:11px;color:var(--muted);min-height:32px;margin:5px 0 0}
+#charge{display:block;margin-top:7px;accent-color:var(--blue)}
+.seal-guide{margin-top:16px}
+.guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:15px}
+.guide-grid svg{width:58px;height:75px;display:block;margin-bottom:8px;fill:#ffd1660d;stroke:#ffe299;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.guide-grid strong{font-size:12px;color:var(--accent)}
+.guide-grid p{margin-top:5px}
+.training-on{cursor:crosshair}
+@media(max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr) 270px}
+  .moves{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .move{padding:12px}
+  .arena{height:340px}
+}
+@media(max-width:680px){
+  main{width:calc(100% - 28px);margin:20px auto}
+  .layout{grid-template-columns:1fr}
+  .arena{height:310px}
+  .camera-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .camera-panel>.row,.camera-panel>.camera-note,.camera-panel>.sensitivity{grid-column:1/-1}
+  #preview{grid-row:2/6}
+  #camera{align-self:start}
+  .camera-panel progress{align-self:center}
+  #hint{grid-column:1/-1;min-height:0}
+  .bottom{grid-template-columns:1fr}
+  .telemetry{gap:10px}
+  .moves{gap:8px}
+  .move{padding:12px 9px;gap:7px}
+  .move .icon{width:27px;font-size:23px}
+  .move strong{font-size:12px}
+  .move small{font-size:10px}
+  .move .key{display:none}
+  .seal-tag{font-size:9px}
+  .seal .icon{width:56px;font-size:21px}
+  #technique{font-size:23px}
+  .arena-panel{padding:12px}
+  .section-head small{max-width:180px;text-align:right}
+  #energyBadge{font-size:10px}
+  .guide-grid{grid-template-columns:1fr}
+  .guide-grid>div{display:grid;grid-template-columns:60px 1fr;column-gap:12px}
+  .guide-grid svg{grid-row:1/3}
+  .training-panel .row{gap:6px;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;scroll-behavior:auto!important}
+}
 </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="particleCanvas"></canvas>
-
-  <div id="titleBar"><h1>M12345678 Mediapipe Demo</h1></div>
-
-  <div id="camWrap">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="overlayCanvas"></canvas>
+<main>
+<header>
+  <div>
+    <div class="eyebrow">Celestial starlight lab / 01</div>
+    <h1 id="title">Star Clash</h1>
   </div>
+  <button id="theme" type="button">Classic mode</button>
+</header>
+<p class="subhead">Your hands. Your starlight. Shape glowing stars and constellations with every move.</p>
 
-  <div id="infoPanel">
-    <div class="clock" id="clock">--:--:--</div>
-    <div class="date" id="dateText">----/--/--</div>
-    <div class="row">Right Hand: <span id="handState" class="none">Not Detected</span></div>
-    <div class="row">Openness: <b id="openPct">--</b>
-      <div class="bar"><i id="openBar"></i></div>
+<nav aria-label="Play mode">
+  <button id="practice" aria-pressed="true" type="button">Star practice</button>
+  <button id="match" aria-pressed="false" type="button">Match · first to 3</button>
+</nav>
+
+<div class="layout">
+  <section class="panel arena-panel" aria-label="Star arena">
+    <div class="row arena-top">
+      <div id="practiceInfo" class="badge"><i class="dot"></i> FREE STARFIELD</div>
+      <div id="matchInfo" hidden>
+        <span id="score">You 0 · CPU 0</span>
+        <span id="round">Round 1</span>
+        <button id="reset" type="button">New match</button>
+      </div>
+      <span class="badge" id="inputSource">MANUAL INPUT</span>
     </div>
-    <div class="row">Distance to Screen: <b id="distText">--</b>
-      <div class="bar"><i id="distBar"></i></div>
-    </div>
-    <div class="row">Shape: <b id="shapeText">Heart</b>&nbsp;&nbsp;Color: <b id="colorText">-</b></div>
-    <div class="row" style="font-size:13px;color:#8899bb">Fist &rarr; Open switches shape &amp; color | Moving closer shrinks the particle range</div>
-  </div>
 
-  <div id="loading">
-    <div class="spinner"></div>
-    <div id="loadingText">Loading AI models, please wait and allow camera access&hellip;</div>
-  </div>
+    <div class="arena" id="arena" tabindex="0" aria-label="Star arena. In target training, arrow keys aim and Space casts.">
+      <canvas id="particles" aria-hidden="true"></canvas>
+      <div class="arena-caption">
+        <small>STAR SIGNATURE</small>
+        <strong id="element">UNBOUND / STARFIELD</strong>
+      </div>
+      <span id="reveal" aria-hidden="true" hidden>✦ VS ✦</span>
+      <div class="arena-bottom">
+        <div>
+          <div id="technique">Starlight dispersed</div>
+          <p id="techniqueNote">Hold a hand sign to gather the stars.</p>
+        </div>
+        <span id="energyBadge">STARLIGHT <b id="energyValue">0%</b></span>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-top:9px;font-size:10px;color:var(--muted)">
+      <span id="visualStatus" role="status">Starting starlight effects…</span>
+      <button id="retryVisuals" type="button" hidden style="font-size:10px;padding:3px 7px">Retry enhanced effects</button>
+    </div>
+
+    <div class="result-block" role="status" aria-atomic="true">
+      <strong id="result">Ignite your starlight</strong>
+      <p id="detail">Start the camera or choose a star formation below. Keys 1–9 work too.</p>
+    </div>
+
+    <div class="telemetry" aria-label="Live starlight readings">
+      <div class="metric">
+        <div class="metric-label">Openness <b id="openValue">50%</b></div>
+        <div class="bar"><i id="openBar"></i></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Speed <b id="speedValue">0%</b></div>
+        <div class="bar"><i id="speedBar"></i></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Closeness <b id="nearValue">40%</b></div>
+        <div class="bar"><i id="nearBar"></i></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Radiance <b id="intensityValue">0%</b></div>
+        <div class="bar"><i id="intensityBar"></i></div>
+      </div>
+    </div>
+
+    <div class="training-panel">
+      <div class="row">
+        <h3>Star target training</h3>
+        <span class="drill-stats">Score <b id="drillScore">0</b> · Combo <b id="combo">0</b></span>
+      </div>
+      <div class="training-controls">
+        <button id="training" type="button" aria-pressed="false">Training targets</button>
+        <button id="cast" type="button" disabled>Launch star / Space</button>
+        <button id="resetDrill" type="button">Reset drill</button>
+      </div>
+      <label for="charge">Starlight charge <span id="chargeValue">0%</span></label>
+      <progress id="charge" max="100" value="0"></progress>
+      <p id="drillMessage" role="status">Enable targets, hold a sign to charge, then aim with hand, pointer or arrow keys. Space or tap launches a star bolt. Available in practice.</p>
+    </div>
+  </section>
+
+  <section class="panel camera-panel" aria-label="Camera controls">
+    <div class="row">
+      <h2>Hand tracking</h2>
+      <span id="cameraState">OFFLINE</span>
+    </div>
+    <div id="preview">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <div id="emptyCamera"><span aria-hidden="true">★</span>Camera is off<br>Your stars are ready.</div>
+    </div>
+    <button id="camera" type="button">Start camera</button>
+    <div id="trackingState">Manual practice available</div>
+    <progress id="hold" max="100" value="0" aria-label="Gesture hold"></progress>
+    <p id="hint">Show your whole hand, palm toward the camera. Practice signs activate in 0.2 seconds. Match moves need 0.6 seconds.</p>
+    <div class="sensitivity">
+      <label for="sensitivity">Response sensitivity <span id="sensitivityValue">1.4×</span></label>
+      <input id="sensitivity" type="range" min="0.6" max="2.4" step="0.1" value="1.4">
+    </div>
+    <p class="camera-note">Move your hand to steer the star. Small movements shimmer the starfield; fast movements stretch the stardust trails. Adjust sensitivity for your camera.</p>
+  </section>
 </div>
 
-<script type="module">
-import {
-  FilesetResolver,
-  HandLandmarker,
-  PoseLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+<div class="section-head">
+  <h2>Choose your star formation</h2>
+  <small id="legendHint">8 one-hand poses + a two-hand constellation sign</small>
+</div>
 
-/* ============ DOM ============ */
-const video          = document.getElementById("video");
-const overlayCanvas  = document.getElementById("overlayCanvas");
-const overlayCtx     = overlayCanvas.getContext("2d");
-const particleCanvas = document.getElementById("particleCanvas");
-const pCtx           = particleCanvas.getContext("2d");
-const loadingEl      = document.getElementById("loading");
-const loadingTextEl  = document.getElementById("loadingText");
+<div class="moves" id="moves">
+  <button type="button" class="move" data-gesture="fist" aria-pressed="false">
+    <span class="icon">✊</span>
+    <span class="copy"><strong>Golden Star</strong><small>Closed fist · 5-point star · Rock in match</small></span>
+    <span class="key">1</span>
+  </button>
+  <button type="button" class="move" data-gesture="palm" aria-pressed="false">
+    <span class="icon">✋</span>
+    <span class="copy"><strong>Spiral Galaxy</strong><small>Open palm · 4-arm star swirl · Paper in match</small></span>
+    <span class="key">2</span>
+  </button>
+  <button type="button" class="move" data-gesture="victory" aria-pressed="false">
+    <span class="icon">✌️</span>
+    <span class="copy"><strong>Starburst Nova</strong><small>Two-finger V · 12-ray burst · Scissors in match</small></span>
+    <span class="key">3</span>
+  </button>
+  <button type="button" class="move" data-gesture="point" aria-pressed="false">
+    <span class="icon">☝️</span>
+    <span class="copy"><strong>Shooting Star</strong><small>Index up · 5-point comet + tail</small></span>
+    <span class="key">4</span>
+  </button>
+  <button type="button" class="move" data-gesture="pinch" aria-pressed="false">
+    <span class="icon">👌</span>
+    <span class="copy"><strong>Eclipse Star</strong><small>Thumb + index touch · Corona ring</small></span>
+    <span class="key">5</span>
+  </button>
+  <button type="button" class="move" data-gesture="horns" aria-pressed="false">
+    <span class="icon">🤘</span>
+    <span class="copy"><strong>Polar Star Crown</strong><small>Index + pinky up · 8-point North Star</small></span>
+    <span class="key">6</span>
+  </button>
+  <button type="button" class="move" data-gesture="tiger" aria-pressed="false">
+    <span class="icon">✦</span>
+    <span class="copy"><strong>Supernova Flare</strong><small>Index + middle together · Radiant star flare</small></span>
+    <span class="key">8</span>
+  </button>
+  <button type="button" class="move" data-gesture="dragon" aria-pressed="false">
+    <span class="icon">☄️</span>
+    <span class="copy"><strong>Draco Starstream</strong><small>Thumb + pinky up · Winding constellation</small></span>
+    <span class="key">9</span>
+  </button>
+  <button type="button" class="move seal" data-gesture="clone" aria-pressed="false">
+    <span class="icon">✌️✌️</span>
+    <span class="copy"><strong>Triple Star Cluster</strong><small>Two V signs held near each other · Three orbiting 5-point stars</small></span>
+    <span class="seal-tag">TWO-HAND SIGN</span>
+    <span class="key">7</span>
+  </button>
+</div>
 
-const clockEl   = document.getElementById("clock");
-const dateEl    = document.getElementById("dateText");
-const handEl    = document.getElementById("handState");
-const openPctEl = document.getElementById("openPct");
-const openBarEl = document.getElementById("openBar");
-const distEl    = document.getElementById("distText");
-const distBarEl = document.getElementById("distBar");
-const shapeEl   = document.getElementById("shapeText");
-const colorEl   = document.getElementById("colorText");
+<details class="seal-guide">
+  <summary>One-hand constellation sign guide</summary>
+  <div class="guide-grid">
+    <div>
+      <svg viewBox="0 0 60 75" aria-hidden="true">
+        <path d="M18 70V52C10 46 7 39 10 36Q14 33 22 43V12Q22 6 27 9V35L29 8Q31 3 35 9L34 40Q39 32 43 37L48 48Q49 55 42 62V70"/>
+        <path d="M23 42Q32 38 38 47M27 12L29 35"/>
+      </svg>
+      <strong>Supernova Sign</strong>
+      <p>Index and middle finger upright and touching; fold ring and little finger. Ignites the 8-pointed Supernova Flare.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 60 75" aria-hidden="true">
+        <path d="M17 70V57L5 39Q3 34 8 32L23 43L22 31Q22 26 28 28L33 33Q37 28 41 33L44 38L48 12Q49 6 54 10L53 44Q53 55 44 63V70"/>
+        <path d="M24 45Q33 38 43 44M28 30L30 40M36 33L36 41"/>
+      </svg>
+      <strong>Draco Sign</strong>
+      <p>Extend thumb and little finger. Fold index, middle and ring finger. Forms the winding Draco constellation stream.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 60 75" aria-hidden="true">
+        <path d="M18 70V55Q9 46 13 39L23 43V11Q24 5 29 10V37Q34 31 38 36L42 40L47 12Q49 6 54 11L52 45Q53 56 43 64V70"/>
+        <path d="M24 44Q35 38 43 46M29 37L30 45"/>
+      </svg>
+      <strong>Polar Crown Sign</strong>
+      <p>Raise index and little finger; fold the middle two. Summons the 8-pointed Polar Star Crown.</p>
+    </div>
+  </div>
+  <p>Each hand pose gathers 1,500 sparkling star particles into a distinct celestial geometry—from a classic 5-point Golden Star to an 8-point Polar Star, Spiral Galaxy, Shooting Star, Eclipse Corona, and a two-hand Triple Star Cluster.</p>
+</details>
 
-function resize() {
-  particleCanvas.width  = innerWidth;
-  particleCanvas.height = innerHeight;
-}
-addEventListener("resize", resize);
-resize();
+<div class="bottom">
+  <details id="manual">
+    <summary>Manual starlight controls</summary>
+    <p id="manualNote">Buttons simulate a hand sign while the camera is off. Release to scatter the stars.</p>
+    <button id="release" type="button">Release / scatter</button>
+    <label for="manualOpen">Hand openness <span id="manualOpenLabel">50%</span></label>
+    <input id="manualOpen" type="range" min="0" max="100" value="50">
+    <label for="manualSpeed">Movement speed <span id="manualSpeedLabel">0%</span></label>
+    <input id="manualSpeed" type="range" min="0" max="100" value="0">
+    <label for="manualNear">Closeness <span id="manualNearLabel">40%</span></label>
+    <input id="manualNear" type="range" min="0" max="100" value="40">
+  </details>
 
-/* ============ Clock ============ */
-const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-function tickClock() {
-  const n = new Date();
-  clockEl.textContent = n.toLocaleTimeString("en-US", { hour12: false });
-  const y = n.getFullYear();
-  const m = String(n.getMonth() + 1).padStart(2, "0");
-  const d = String(n.getDate()).padStart(2, "0");
-  dateEl.textContent = `${y}-${m}-${d} ${WEEK[n.getDay()]}`;
-}
-setInterval(tickClock, 500);
-tickClock();
+  <details>
+    <summary>How to train &amp; play</summary>
+    <ul>
+      <li>Practice: hold a sign for 0.2 seconds to morph the starfield into that star formation, then keep the sign visible. Stars scatter back into the night sky when the hand leaves the camera.</li>
+      <li>Speed adds stardust trails and spin. Closeness expands the star size and radiance based on apparent palm size.</li>
+      <li>Match: Golden Star (fist) beats Starburst (V), Starburst beats Spiral Galaxy (palm), Spiral Galaxy beats Golden Star. First to 3 wins. Hold for 0.6 seconds, then lower your hand before the next round.</li>
+      <li>Offline, buttons or keys 1–9 simulate a sign (1–3 in a match); use Release / scatter to disperse the stars. Toggle Classic mode for plain rock-paper-scissors names.</li>
+      <li>Use good lighting, separate your fingers clearly, and face your palm toward the camera for best MediaPipe tracking.</li>
+    </ul>
+  </details>
+</div>
 
-/* ============ Shape definitions (return unit coordinates -1..1) ============ */
-function heartPoint(t) {
-  const x = 16 * Math.pow(Math.sin(t), 3);
-  const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
-  return { x: x/17, y: -y/17 };
-}
-function starPoint(t) {
-  const spikes = 5, outer = 1, inner = 0.42;
-  const seg = (t / (Math.PI*2)) * spikes * 2;
-  const i = Math.floor(seg), frac = seg - i;
-  const r1 = (i % 2 === 0) ? outer : inner;
-  const r2 = (i % 2 === 0) ? inner : outer;
-  const a1 = (i    / (spikes*2)) * Math.PI*2 - Math.PI/2;
-  const a2 = ((i+1)/ (spikes*2)) * Math.PI*2 - Math.PI/2;
-  const x = r1*Math.cos(a1) + (r2*Math.cos(a2) - r1*Math.cos(a1))*frac;
-  const y = r1*Math.sin(a1) + (r2*Math.sin(a2) - r1*Math.sin(a1))*frac;
-  return { x, y };
-}
-function flowerPoint(t) {          // five-petal flower (rose curve)
-  const r = Math.abs(Math.cos(2.5 * t));
-  return { x: r*Math.cos(t), y: r*Math.sin(t) };
-}
-function butterflyPoint(t) {       // butterfly curve
-  const s = t * 6;                 // needs a longer parameter domain
-  const r = Math.exp(Math.sin(s)) - 2*Math.cos(4*s) + Math.pow(Math.sin((2*s - Math.PI)/24), 5);
-  return { x: r*Math.sin(s)/4, y: -r*Math.cos(s)/4 + 0.15 };
-}
-function spiralPoint(t) {          // three-turn spiral
-  const turns = 3;
-  const a = t * turns;
-  const r = t / (Math.PI*2);
-  return { x: r*Math.cos(a), y: r*Math.sin(a) };
-}
+<footer>
+  <span>MEDIAPIPE HAND TRACKING · CAMERA FRAMES PROCESSED IN THIS TAB</span>
+  <span><a href="" download="mediapipeCC.html">Download HTML</a> · Internet needed for Three.js graphics and MediaPipe hand tracking · Chrome / Edge recommended</span>
+</footer>
+</main>
 
-const SHAPES = [
-  { name: "Heart",     fn: heartPoint },
-  { name: "Star",      fn: starPoint },
-  { name: "Flower",    fn: flowerPoint },
-  { name: "Butterfly", fn: butterflyPoint },
-  { name: "Spiral",    fn: spiralPoint },
-];
+<script id="star-core">
+var StarCore = (() => {
+  const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 
-/* Distinct color pairs (primary / secondary) */
-const PALETTES = [
-  { name: "Red",     a: "#ff2d55", b: "#ff9500" },
-  { name: "Teal",    a: "#00ffa8", b: "#00ccff" },
-  { name: "Blue",    a: "#3a7bff", b: "#9d6bff" },
-  { name: "Gold",    a: "#ffd60a", b: "#ff7b00" },
-  { name: "Magenta", a: "#ff2dcb", b: "#7a5cff" },
-  { name: "White",   a: "#ffffff", b: "#9adcff" },
-];
-
-/* ============ Particle system ============ */
-const N = 4000;
-const particles = [];
-for (let i = 0; i < N; i++) {
-  particles.push({
-    x: Math.random()*innerWidth,
-    y: Math.random()*innerHeight,
-    vx: 0, vy: 0,
-    t: (i / N) * Math.PI * 2,          // shape parameter
-    jx: (Math.random()-0.5),           // random scatter direction
-    jy: (Math.random()-0.5),
-    size: 1.5 + Math.random()*2.5,
-    tw: Math.random()*Math.PI*2,       // twinkle phase
-  });
-}
-
-let shapeIdx = 0;
-let paletteIdx = 0;
-let openness = 0.5;        // 0=fist 1=fully open (smoothed)
-let rawOpenness = 0.5;
-let distScale = 1.0;       // overall scale from distance (smoothed)
-let rawDistScale = 1.0;
-let handDetected = false;
-let wasClosed = false;
-
-function applyShape() {
-  shapeEl.textContent = SHAPES[shapeIdx].name;
-  const p = PALETTES[paletteIdx];
-  colorEl.textContent = p.name;
-  colorEl.style.color = p.a;
-}
-applyShape();
-
-function drawParticles() {
-  const W = particleCanvas.width, H = particleCanvas.height;
-  pCtx.clearRect(0, 0, W, H);
-
-  // smoothing
-  openness  += (rawOpenness  - openness)  * 0.12;
-  distScale += (rawDistScale - distScale) * 0.08;
-
-  const cx = W/2, cy = H/2 + 20;
-  const baseR = Math.min(W, H) * 0.52 * distScale;
-  // shrinks to 8% on a fist, 100% + extra scatter when fully open (may fly off-screen)
-  const scale = baseR * (0.08 + 0.92 * openness);
-  const scatter = Math.max(0, openness - 0.55) * baseR * 6.0;  // bursts outward near fully open
-
-  const pal = PALETTES[paletteIdx];
-  const shapeFn = SHAPES[shapeIdx].fn;
-  const time = performance.now() / 1000;
-
-  pCtx.globalCompositeOperation = "lighter";
-  for (const p of particles) {
-    const pt = shapeFn(p.t);
-    const tx = cx + pt.x * scale + p.jx * scatter;
-    const ty = cy + pt.y * scale + p.jy * scatter;
-    // spring-follow
-    p.vx = (p.vx + (tx - p.x) * 0.045) * 0.86;
-    p.vy = (p.vy + (ty - p.y) * 0.045) * 0.86;
-    p.x += p.vx;
-    p.y += p.vy;
-
-    const twinkle = 0.55 + 0.45 * Math.sin(time*3 + p.tw);
-    pCtx.globalAlpha = twinkle * (0.35 + 0.65*openness);
-    pCtx.fillStyle = (p.t % (Math.PI/2) < Math.PI/4) ? pal.a : pal.b;
-    pCtx.beginPath();
-    pCtx.arc(p.x, p.y, p.size * (0.6 + 0.6*openness), 0, Math.PI*2);
-    pCtx.fill();
+  function angle(a, b, c) {
+    const ab = { x: a.x - b.x, y: a.y - b.y, z: (a.z || 0) - (b.z || 0) };
+    const cb = { x: c.x - b.x, y: c.y - b.y, z: (c.z || 0) - (b.z || 0) };
+    const denom = Math.hypot(ab.x, ab.y, ab.z) * Math.hypot(cb.x, cb.y, cb.z);
+    return denom ? Math.acos(clamp((ab.x * cb.x + ab.y * cb.y + ab.z * cb.z) / denom, -1, 1)) * 180 / Math.PI : 0;
   }
-  pCtx.globalAlpha = 1;
-  pCtx.globalCompositeOperation = "source-over";
+
+  function measure(lm, aspect = 1) {
+    if (!lm || lm.length !== 21 || lm.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
+    const pts = lm.map(p => ({ x: p.x * aspect, y: p.y, z: (p.z || 0) * aspect }));
+    const palmSize = (dist(pts[0], pts[9]) + dist(pts[5], pts[17])) / 2;
+    if (palmSize < 0.008) return null;
+
+    const fingers = [5, 9, 13, 17].map(i => {
+      const straight = clamp((angle(pts[i], pts[i + 1], pts[i + 2]) - 75) / 90);
+      const reach = clamp((dist(pts[i + 3], pts[0]) / dist(pts[i], pts[0]) - 1.05) / 0.7);
+      return 0.65 * straight + 0.35 * reach;
+    });
+    const thumb = clamp((dist(pts[4], pts[17]) / palmSize - 0.9) / 0.9);
+    const openness = (fingers.reduce((s, v) => s + v, 0) + thumb) / 5;
+    const up = fingers.map(v => v > 0.67);
+    const down = fingers.map(v => v < 0.42);
+    const pinch = dist(pts[4], pts[8]) / palmSize;
+
+    let gesture = null;
+    if (pinch < 0.32 && up[1] && up[2] && up[3]) gesture = "pinch";
+    else if (up.every(Boolean)) gesture = "palm";
+    else if (down.every(Boolean)) gesture = "fist";
+    else if (up[0] && up[1] && down[2] && down[3]) gesture = dist(pts[8], pts[12]) / palmSize < 0.28 ? "tiger" : "victory";
+    else if (up[0] && down[1] && down[2] && up[3]) gesture = "horns";
+    else if (up[0] && down[1] && down[2] && down[3]) gesture = "point";
+    else if (down[0] && down[1] && down[2] && up[3] && thumb > 0.65) gesture = "dragon";
+
+    const center = {
+      x: (lm[0].x + lm[5].x + lm[9].x + lm[17].x) / 4,
+      y: (lm[0].y + lm[5].y + lm[9].y + lm[17].y) / 4,
+    };
+    return { openness, near: clamp((palmSize - 0.065) / 0.23), gesture, center, palmSize, fingers, pinch };
+  }
+
+  class Tracker {
+    constructor() { this.clear(); }
+    clear() { this.previous = null; }
+    update(lm, now, aspect = 1) {
+      const cur = measure(lm, aspect);
+      if (!cur) return this.clear(), null;
+      const prev = this.previous;
+      const dt = prev ? (now - prev.now) / 1000 : 0;
+      cur.speed = prev && dt >= 0.01 && dt <= 0.23
+        ? clamp(Math.hypot((cur.center.x - prev.center.x) * aspect, cur.center.y - prev.center.y) / dt / 1.2)
+        : 0;
+      this.previous = { ...cur, now };
+      return cur;
+    }
+  }
+
+  function seal(hands) {
+    if (hands.length !== 2 || hands.some(h => !h || !["victory", "tiger"].includes(h.gesture))) return null;
+    const [a, b] = hands;
+    return Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) < (a.palmSize + b.palmSize) * 1.5 ? "clone" : null;
+  }
+
+  const energy = (open, speed, near) => clamp(0.15 + 0.45 * clamp(open) + 0.23 * clamp(speed) + 0.17 * clamp(near));
+
+  class Charge {
+    constructor() { this.value = 0; }
+    update(active, dt, power) {
+      this.value = active ? clamp(this.value + Math.max(0, dt) * (0.6 + clamp(power) * 0.4)) : 0;
+      return this.value;
+    }
+    consume() {
+      if (this.value < 1) return false;
+      this.value = 0;
+      return true;
+    }
+  }
+
+  class HoldGate {
+    constructor({ holdMs = 600, minFrames = 5 } = {}) {
+      this.holdMs = holdMs;
+      this.minFrames = minFrames;
+      this.reset();
+    }
+    reset(locked = false) {
+      this.locked = locked;
+      this.pose = null;
+      this.empty = null;
+    }
+    update(gesture, hasHands, now) {
+      if (this.locked) {
+        if (hasHands) {
+          this.empty = null;
+        } else if (this.empty) {
+          if (now - this.empty.last > 500) this.empty.start = now;
+          this.empty.last = now;
+          if (now - this.empty.start >= 350) this.reset();
+        } else {
+          this.empty = { start: now, last: now };
+        }
+        return { fire: null, progress: 0, locked: this.locked };
+      }
+      if (!gesture) {
+        this.pose = null;
+        return { fire: null, progress: 0, locked: false };
+      }
+      if (!this.pose || this.pose.gesture !== gesture || now - this.pose.last > 230) {
+        this.pose = { gesture, start: now, last: now, frames: 1 };
+      } else {
+        this.pose.last = now;
+        this.pose.frames++;
+      }
+      const elapsed = now - this.pose.start;
+      if (elapsed >= this.holdMs && this.pose.frames >= this.minFrames) {
+        this.reset(true);
+        return { fire: gesture, progress: 1, locked: true };
+      }
+      return { fire: null, progress: clamp(elapsed / this.holdMs, 0, 0.99), locked: false };
+    }
+  }
+
+  return { clamp, measure, Tracker, seal, energy, HoldGate, Charge };
+})();
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "quarks.core": "https://cdn.jsdelivr.net/npm/quarks.core@0.18.0/dist/quarks.core.esm.js",
+    "three.quarks": "https://cdn.jsdelivr.net/npm/three.quarks@0.18.0/dist/three.quarks.esm.js"
+  }
+}
+</script>
+
+<script type="module">
+window.starGraphicsReady = (async () => {
+  const [THREE, QUARKS] = await Promise.all([import("three"), import("three.quarks")]);
+  const {
+    BatchedRenderer, ParticleSystem, ConstantValue, IntervalValue, ConstantColor,
+    ColorOverLife, Gradient, SizeOverLife, PiecewiseBezier, Bezier, SphereEmitter,
+    RenderMode, Vector3, Vector4
+  } = QUARKS;
+
+  function createRenderer({ count, onLost }) {
+    const canvas = document.createElement("canvas");
+    canvas.id = "starGpu";
+    canvas.hidden = true;
+    canvas.setAttribute("aria-hidden", "true");
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "default" });
+    } catch (err) {
+      canvas.remove();
+      throw err;
+    }
+    document.body.append(canvas);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, 0.1, 3000);
+    camera.position.z = 1000;
+    renderer.setClearColor(0, 0);
+    renderer.setPixelRatio(1);
+
+    const geom = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    const tints = new Float32Array(count * 4);
+    const sizes = new Float32Array(count);
+    geom.setAttribute("position", new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    geom.setAttribute("tint", new THREE.BufferAttribute(tints, 4).setUsage(THREE.DynamicDrawUsage));
+    geom.setAttribute("dotSize", new THREE.BufferAttribute(sizes, 1).setUsage(THREE.DynamicDrawUsage));
+
+    // Fragment shader renders crisp 4-point twinkling star glints instead of plain circles
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { pixelRatio: { value: 1 } },
+      vertexShader: `
+        attribute vec4 tint;
+        attribute float dotSize;
+        uniform float pixelRatio;
+        varying vec4 vTint;
+        void main() {
+          vTint = tint;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = dotSize * pixelRatio;
+        }
+      `,
+      fragmentShader: `
+        precision mediump float;
+        varying vec4 vTint;
+        void main() {
+          vec2 p = (gl_PointCoord - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          // 4-point star diffraction spikes + soft halo + hot white star core
+          float spikeH = exp(-abs(p.y) * 9.5) * exp(-abs(p.x) * 2.6);
+          float spikeV = exp(-abs(p.x) * 9.5) * exp(-abs(p.y) * 2.6);
+          float core = exp(-r * r * 14.0);
+          float halo = exp(-r * r * 4.5) * 0.45;
+          float starShape = clamp((spikeH + spikeV) * 0.72 + core + halo, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, r));
+          vec3 color = mix(vTint.rgb, vec3(1.0), clamp(core * 0.85, 0.0, 1.0));
+          gl_FragColor = vec4(color, vTint.a * starShape);
+        }
+      `
+    });
+
+    const points = new THREE.Points(geom, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+
+    const batch = new BatchedRenderer();
+    scene.add(batch);
+
+    // 4-point star flare texture for three.quarks stardust emitters
+    const texCanvas = document.createElement("canvas");
+    texCanvas.width = texCanvas.height = 64;
+    const tctx = texCanvas.getContext("2d");
+    const rad = tctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+    rad.addColorStop(0, "#ffffffff");
+    rad.addColorStop(0.18, "#ffffffcc");
+    rad.addColorStop(0.5, "#ffffff33");
+    rad.addColorStop(1, "#ffffff00");
+    tctx.fillStyle = rad;
+    tctx.fillRect(0, 0, 64, 64);
+    tctx.fillStyle = "#ffffffdd";
+    tctx.beginPath();
+    tctx.moveTo(32, 2); tctx.lineTo(35, 29); tctx.lineTo(62, 32); tctx.lineTo(35, 35);
+    tctx.lineTo(32, 62); tctx.lineTo(29, 35); tctx.lineTo(2, 32); tctx.lineTo(29, 29);
+    tctx.closePath();
+    tctx.fill();
+
+    const starTex = new THREE.CanvasTexture(texCanvas);
+    const systems = [];
+    const materials = [];
+
+    function addEmitter(life, speed, size, alpha) {
+      const m = new THREE.MeshBasicMaterial({
+        map: starTex,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+      });
+      materials.push(m);
+      const sys = new ParticleSystem({
+        duration: 3,
+        looping: true,
+        worldSpace: true,
+        startLife: new IntervalValue(...life),
+        startSpeed: new ConstantValue(speed),
+        startSize: new ConstantValue(size),
+        startColor: new ConstantColor(new Vector4(1, 1, 1, alpha)),
+        emissionOverTime: new ConstantValue(0),
+        shape: new SphereEmitter({ radius: 10, thickness: 0.35 }),
+        material: m,
+        renderMode: RenderMode.BillBoard,
+        behaviors: [
+          new ColorOverLife(new Gradient([[new Vector3(1, 1, 1), 0], [new Vector3(1, 1, 1), 1]], [[0, 0], [1, 0.14], [0.65, 0.55], [0, 1]])),
+          new SizeOverLife(new PiecewiseBezier([[new Bezier(0.45, 1.15, 0.8, 0), 0]]))
+        ]
+      });
+      scene.add(sys.emitter);
+      batch.addSystem(sys);
+      systems.push(sys);
+      return sys;
+    }
+
+    const sparkleEmitter = addEmitter([0.18, 0.48], 85, 8, 0.95);
+    const nebulaEmitter = addEmitter([0.32, 0.68], 16, 36, 0.20);
+    const flareEmitter = addEmitter([0.35, 0.72], 32, 28, 0.28);
+
+    const colorCache = new Map();
+    function hexToRgb(hex) {
+      if (!colorCache.has(hex)) {
+        colorCache.set(hex, [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
+      }
+      return colorCache.get(hex);
+    }
+
+    let width = 1, height = 1, ratio = 1, lastGesture = null, playing = false, disposed = false;
+
+    function resize(w, h, pr) {
+      width = w; height = h; ratio = pr;
+      renderer.setSize(Math.round(w * pr), Math.round(h * pr), false);
+      camera.right = w;
+      camera.top = h;
+      camera.updateProjectionMatrix();
+      mat.uniforms.pixelRatio.value = pr;
+    }
+
+    const onContextLost = e => { e.preventDefault(); if (!disposed) onLost(); };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+
+    function render(state) {
+      if (disposed || renderer.getContext().isContextLost()) throw Error("Graphics context unavailable");
+      const {
+        particles, formation, fade, colors, previousColors,
+        energy, speed, anchor, radius, gesture, active, still, dt
+      } = state;
+
+      const baseColors = [hexToRgb("#ffd166"), hexToRgb("#fff6cc")];
+      const curColors = colors.map(hexToRgb);
+      const prevColors = previousColors.map(hexToRgb);
+
+      for (let i = 0; i < count; i++) {
+        const p = particles[i];
+        const i3 = i * 3;
+        const i4 = i * 4;
+        const idx = p.w > 0.78 ? 1 : 0;
+        positions[i3] = p.x;
+        positions[i3 + 1] = height - p.y;
+        positions[i3 + 2] = p.drawZ;
+        for (let c = 0; c < 3; c++) {
+          tints[i4 + c] = baseColors[idx][c] * (1 - formation) + (prevColors[idx][c] * (1 - fade) + curColors[idx][c] * fade) * formation;
+        }
+        tints[i4 + 3] = p.drawAlpha;
+        sizes[i] = p.drawSize * 1.65;
+      }
+      for (const attr of Object.values(geom.attributes)) attr.needsUpdate = true;
+
+      const shouldPlay = active && !still;
+      if (!shouldPlay || lastGesture !== gesture) {
+        for (const s of systems) s.stop();
+        playing = false;
+      }
+      if (shouldPlay) {
+        if (!playing) for (const s of systems) s.play();
+        const col = curColors[0];
+        const hasFlare = gesture === "point" || gesture === "pinch" || gesture === "tiger";
+        const isCluster = gesture === "clone" || gesture === "dragon";
+        const rates = [
+          (38 + speed * 155 + energy * 75) * (gesture === "victory" ? 1.65 : 1),
+          22 + energy * 38,
+          hasFlare || isCluster ? 48 + energy * 44 : 0
+        ];
+        systems.forEach((sys, idx) => {
+          sys.emitter.position.set(anchor.x, height - anchor.y, idx === 1 ? -radius * 0.4 : radius * 0.2);
+          sys.emitterShape.radius = radius * (idx === 1 ? 0.78 : idx === 2 ? 0.54 : 0.30);
+          sys.emissionOverTime.value = rates[idx];
+          sys.startColor.color.set(col[0], col[1], col[2], idx === 0 ? 0.95 : idx === 1 ? 0.19 : 0.30);
+        });
+        sparkleEmitter.startSpeed.value = 42 + speed * 185 + energy * 70;
+        sparkleEmitter.startSize.value = 5.5 + energy * 5.0;
+        nebulaEmitter.startSize.value = radius * (0.42 + energy * 0.24);
+        nebulaEmitter.startSpeed.value = radius * 0.16;
+        flareEmitter.startSize.value = radius * 0.48;
+        flareEmitter.startSpeed.value = radius * 0.42;
+      }
+
+      lastGesture = gesture;
+      playing = shouldPlay;
+      scene.updateMatrixWorld(true);
+      batch.update(still ? 0 : Math.min(dt, 0.1));
+      renderer.render(scene, camera);
+      return canvas;
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      for (const s of systems) s.dispose();
+      for (const b of batch.batches) { b.dispose(); b.material?.dispose(); }
+      for (const m of materials) m.dispose();
+      starTex.dispose();
+      geom.dispose();
+      mat.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    }
+
+    return { resize, render, dispose };
+  }
+
+  window.StarGraphics = { createRenderer };
+})().catch(() => { window.starGraphicsFailed = true; });
+</script>
+
+<!--
+Graphics:
+Three.js 0.187.0 — MIT, three.js authors.
+three.quarks / quarks.core 0.18.0 — MIT, Forrest Sun.
+Loaded from pinned npm distributions via jsDelivr.
+-->
+
+<script id="star-fx">
+var StarFX = (() => {
+  const TAU = Math.PI * 2;
+  const fract = n => n - Math.floor(n);
+  const hash = n => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
+
+  function seed(i) {
+    return { i, u: hash(i + 1), v: hash(i + 613), w: hash(i + 1337), a: hash(i + 91) * TAU };
+  }
+
+  // Generate vertices for a closed N-pointed star polygon (pointing straight up at rot=0)
+  function makeStarPoly(points = 5, outerR = 1.0, innerR = 0.42, rot = 0) {
+    const verts = [];
+    const total = points * 2;
+    for (let k = 0; k <= total; k++) {
+      const idx = k % total;
+      const r = idx % 2 === 0 ? outerR : innerR;
+      const ang = -Math.PI / 2 + rot + (idx * Math.PI) / points;
+      verts.push([Math.cos(ang) * r, Math.sin(ang) * r]);
+    }
+    return verts;
+  }
+
+  function samplePoly(poly, t) {
+    const pos = Math.max(0, Math.min(0.999999, t)) * (poly.length - 1);
+    const idx = Math.floor(pos);
+    const f = pos - idx;
+    return {
+      x: poly[idx][0] + (poly[idx + 1][0] - poly[idx][0]) * f,
+      y: poly[idx][1] + (poly[idx + 1][1] - poly[idx][1]) * f,
+    };
+  }
+
+  const STAR5 = makeStarPoly(5, 1.12, 0.45, 0);
+  const STAR5_SMALL = makeStarPoly(5, 0.62, 0.25, 0);
+  const STAR8 = makeStarPoly(8, 1.18, 0.40, 0);
+
+  // Sample a glowing star (outline + inner star ridges + radiant center)
+  function sampleStarShape(p, poly, rot, fillRatio = 0.35) {
+    const edge = samplePoly(poly, p.u);
+    let sx = edge.x;
+    let sy = edge.y;
+    let sz = 0;
+
+    if (p.i % 5 === 0) {
+      // Inner glittering radial ridges toward the star core
+      const scale = 0.14 + Math.sqrt(p.v) * 0.84;
+      sx *= scale;
+      sy *= scale;
+      sz = (1 - scale) * 0.55;
+    } else if (p.i % 5 === 1 && p.w < fillRatio) {
+      // Glowing star heart
+      const r = Math.sqrt(p.v) * 0.28;
+      sx = Math.cos(p.a) * r;
+      sy = Math.sin(p.a) * r;
+      sz = 0.65;
+    } else {
+      // Crisp luminous star perimeter with slight shimmer
+      const jitter = 0.96 + p.v * 0.08;
+      sx *= jitter;
+      sy *= jitter;
+      sz = (p.w - 0.5) * 0.22;
+    }
+
+    const c = Math.cos(rot), s = Math.sin(rot);
+    return { x: sx * c - sy * s, y: sx * s + sy * c, z: sz };
+  }
+
+  // Radiant starburst ray for Victory (Starburst Nova)
+  function starRay(idx, t, time) {
+    const ang = (idx * TAU) / 12 + time * 0.22;
+    const len = 0.18 + t * 1.72;
+    const shimmer = (Math.sin(t * 28 + idx * 5 + time * 3.5) * 0.045) * t;
+    return {
+      x: Math.cos(ang) * len - Math.sin(ang) * shimmer,
+      y: Math.sin(ang) * len + Math.cos(ang) * shimmer,
+    };
+  }
+
+  // Draco constellation nodes (normalized coordinates)
+  const DRACO_NODES = [
+    [-0.55, 0.92], [-0.20, 0.64], [0.28, 0.42], [0.46, 0.06],
+    [0.14, -0.22], [-0.34, -0.36], [-0.42, -0.74], [0.08, -0.96], [0.48, -0.84]
+  ];
+
+  function target(gesture, p, time) {
+    const { u, v, w, a, i } = p;
+    let x = 0, y = 0, z = 0;
+
+    if (gesture === "fist") {
+      // Golden Star: iconic 5-point star with subtle 3D tilt & orbiting stardust ring
+      if (i % 7 === 0) {
+        const ang = a + time * 0.7;
+        const rad = 1.05 + (v - 0.5) * 0.14;
+        x = Math.cos(ang) * rad;
+        y = Math.sin(ang) * rad * 0.36;
+        z = Math.sin(ang) * rad * 0.7;
+      } else {
+        const pt = sampleStarShape(p, STAR5, Math.sin(time * 0.45) * 0.22 + time * 0.28, 0.45);
+        // Subtle 3D perspective wobble
+        const tilt = Math.sin(time * 0.7) * 0.28;
+        x = pt.x * Math.cos(tilt) + pt.z * Math.sin(tilt);
+        y = pt.y;
+        z = -pt.x * Math.sin(tilt) + pt.z * Math.cos(tilt);
+      }
+    } else if (gesture === "palm") {
+      // Spiral Galaxy: 4 sweeping starry spiral arms + central star core
+      if (i % 8 === 0) {
+        const pt = sampleStarShape(p, STAR5_SMALL, time * 0.6, 0.7);
+        x = pt.x * 0.55;
+        y = pt.y * 0.55;
+        z = 0.55;
+      } else {
+        const arm = i % 4;
+        const ang = (arm * TAU) / 4 + time * 0.65 + u * 1.65;
+        const rad = 0.20 + u * 1.25;
+        const spread = (v - 0.5) * 0.28 * Math.sin(u * Math.PI);
+        x = Math.cos(ang) * rad - Math.sin(ang) * spread;
+        y = Math.sin(ang) * rad + Math.cos(ang) * spread;
+        z = Math.sin(ang) * 0.28;
+      }
+    } else if (gesture === "victory") {
+      // Starburst Nova: glowing 5-point star center + 12 blazing starburst rays
+      if (i % 4 === 0) {
+        const pt = sampleStarShape(p, STAR5_SMALL, time * 0.9, 0.6);
+        x = pt.x * 0.92;
+        y = pt.y * 0.92;
+        z = 0.7;
+      } else {
+        const ray = starRay(i % 12, u, time);
+        x = ray.x + (v - 0.5) * 0.04;
+        y = ray.y + (w - 0.5) * 0.04;
+        z = 0.25;
+      }
+    } else if (gesture === "point") {
+      // Shooting Star: crisp 5-point star head + shimmering comet tail below
+      if (i % 5 < 3) {
+        const pt = sampleStarShape(p, STAR5, time * 0.65, 0.5);
+        x = pt.x * 0.72;
+        y = -0.78 + pt.y * 0.72;
+        z = pt.z + 0.35;
+      } else {
+        const tailSpread = (v - 0.5) * (0.65 * (1 - u * 0.65));
+        x = tailSpread + Math.sin(time * 2.2 + u * 6) * 0.14 * u;
+        y = -0.35 + u * 1.95;
+        z = 0.15 + (w - 0.5) * 0.3;
+      }
+    } else if (gesture === "pinch") {
+      // Eclipse Star: blazing corona ring + 4-point diamond star flares
+      if (i % 4 === 0) {
+        const ang = a + time * 0.5;
+        const rad = 0.62 + v * 0.09;
+        x = Math.cos(ang) * rad;
+        y = 0.18 + Math.sin(ang) * rad * 0.92;
+        z = 0.3;
+      } else if (i % 4 === 1) {
+        // 4 diamond-ring eclipse star spikes
+        const spike = i % 4;
+        const baseAng = (Math.floor(i / 4) % 4) * (Math.PI / 2) + time * 0.18;
+        const len = 0.64 + u * 0.98;
+        const width = (v - 0.5) * 0.11 * (1 - u);
+        x = Math.cos(baseAng) * len - Math.sin(baseAng) * width;
+        y = 0.18 + Math.sin(baseAng) * len + Math.cos(baseAng) * width;
+        z = 0.2;
+      } else {
+        // Rising coronal starlight streamers
+        const stream = i % 7;
+        x = (stream - 3) * 0.22 * (1 - u * 0.32) + Math.sin(time * 1.6 + u * 6 + stream) * (0.05 + u * 0.12) + (v - 0.5) * 0.07;
+        y = 0.55 - u * (1.15 + 0.45 * Math.sin(stream + 1) ** 2);
+        z = 0.25;
+      }
+    } else if (gesture === "horns") {
+      // Polar Star Crown: majestic 8-pointed compass star + celestial halo
+      if (i % 5 < 4) {
+        const pt = sampleStarShape(p, STAR8, time * 0.24, 0.45);
+        x = pt.x * 1.15;
+        y = pt.y * 1.15;
+        z = pt.z;
+      } else {
+        const ang = a - time * 0.4;
+        const rad = 1.28 + (v - 0.5) * 0.12;
+        x = Math.cos(ang) * rad;
+        y = Math.sin(ang) * rad;
+        z = -0.2;
+      }
+    } else if (gesture === "tiger") {
+      // Supernova Flare: blazing 8-point star core + upward solar flare plume
+      if (i % 5 < 3) {
+        const pt = sampleStarShape(p, STAR8, -time * 0.55, 0.55);
+        x = pt.x * 0.85;
+        y = 0.15 + pt.y * 0.85;
+        z = pt.z + 0.35;
+      } else {
+        x = (v - 0.5) * (0.95 * (1 - u)) + 0.2 * Math.sin(time * 2.4 + u * 5.5) * u;
+        y = 0.05 - u * 1.9;
+        z = 0.2 + w * 0.35;
+      }
+    } else if (gesture === "dragon") {
+      // Draco Starstream: bright constellation stars along a winding celestial path
+      if (i % 6 === 0) {
+        const nodeIdx = i % DRACO_NODES.length;
+        const node = DRACO_NODES[nodeIdx];
+        const pt = sampleStarShape(p, STAR5_SMALL, time * 0.8 + nodeIdx, 0.65);
+        x = node[0] * 1.15 + pt.x * 0.32;
+        y = node[1] * 1.15 + pt.y * 0.32;
+        z = 0.55;
+      } else {
+        const pos = samplePoly(DRACO_NODES, u);
+        const wave = Math.sin(u * 8 - time * 1.2) * 0.08;
+        const thickness = (v - 0.5) * 0.14;
+        x = pos.x * 1.15 + wave + thickness;
+        y = pos.y * 1.15 + (w - 0.5) * 0.12;
+        z = Math.sin(u * 6 + time) * 0.25;
+      }
+    } else if (gesture === "clone") {
+      // Triple Star Cluster: 3 synchronized 5-pointed stars side by side
+      const slot = (i % 3) - 1; // -1, 0, +1
+      const scale = slot === 0 ? 0.86 : 0.68;
+      const pt = sampleStarShape(p, STAR5, time * (slot === 0 ? 0.55 : -0.7) + slot, 0.45);
+      x = pt.x * scale + slot * 1.38;
+      y = pt.y * scale + Math.sin(time * 1.4 + slot * 1.8) * 0.12;
+      z = slot === 0 ? 0.6 : 0.1;
+    }
+
+    return { x, y, z };
+  }
+
+  function scatter(p, time, w, h) {
+    return {
+      x: w * (0.05 + 0.90 * p.u + 0.016 * Math.sin(time * 0.28 + p.a)),
+      y: h * (0.12 + 0.72 * p.v + 0.028 * Math.cos(time * 0.23 + p.a)),
+    };
+  }
+
+  function spring(p, tgt, dt, stiffness = 20) {
+    if (dt <= 0) return p;
+    const decay = Math.exp(-stiffness * dt);
+    for (const [axis, vel] of [["x", "vx"], ["y", "vy"]]) {
+      const diff = p[axis] - tgt[axis];
+      const temp = (p[vel] + stiffness * diff) * dt;
+      p[axis] = tgt[axis] + (diff + temp) * decay;
+      p[vel] = (p[vel] - stiffness * temp) * decay;
+    }
+    return p;
+  }
+
+  return { seed, target, spring, starRay, scatter, makeStarPoly, DRACO_NODES };
+})();
+</script>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const Core = StarCore;
+
+const STARS = {
+  fist:    { name: "Golden Star",      element: "STAR / 5-POINT RADIANCE",     note: "Close to focus the star. Open to expand its glow.",          colors: ["#ffd166", "#fff7cc"], icon: "⭐",   move: "rock" },
+  palm:    { name: "Spiral Galaxy",    element: "GALAXY / EXPANSION",          note: "An open palm sweeps four starry arms across space.",          colors: ["#7be0ff", "#e8fbff"], icon: "🌌",   move: "paper" },
+  victory: { name: "Starburst Nova",   element: "NOVA / SURGE",                note: "Move faster to flare all 12 starburst rays.",                 colors: ["#ffe066", "#fffbe0"], icon: "✨",   move: "scissors" },
+  point:   { name: "Shooting Star",    element: "COMET / STREAK",              note: "Steer your index finger to sweep the stardust tail.",         colors: ["#ffae52", "#fff1c7"], icon: "🌠" },
+  pinch:   { name: "Eclipse Star",     element: "ECLIPSE / CORONA",            note: "A focused pinch unveils the violet diamond-ring corona.",     colors: ["#c084fc", "#f6d8ff"], icon: "🌑" },
+  horns:   { name: "Polar Star Crown", element: "POLARIS / 8-POINT STAR",      note: "Bring your hand closer to amplify the North Star.",           colors: ["#ffb84d", "#fff3bd"], icon: "🌟" },
+  clone:   { name: "Triple Star Cluster", element: "TRINARY / MULTIPLICATION", note: "Two V signs summon three orbiting 5-point stars.",            colors: ["#d8b4fe", "#f5ebff"], icon: "⭐⭐⭐" },
+  tiger:   { name: "Supernova Flare",  element: "SUPERNOVA / IGNITION",        note: "Index and middle together ignite a roaring stellar flare.",   colors: ["#ff7a45", "#fff2b8"], icon: "💥" },
+  dragon:  { name: "Draco Starstream", element: "CONSTELLATION / DRACO",       note: "Thumb and pinky trace the winding Draco star river.",         colors: ["#5eead4", "#dcfffa"], icon: "☄️" },
+};
+
+const GESTURE_KEYS = Object.keys(STARS);
+const RPS_MOVES = ["rock", "paper", "scissors"];
+const RPS_BEATS = { rock: "scissors", paper: "rock", scissors: "paper" };
+const RPS_NAMES = { rock: "Rock", paper: "Paper", scissors: "Scissors" };
+
+const moveButtons = [...document.querySelectorAll("[data-gesture]")];
+const videoEl = $("video");
+const overlayCanvas = $("overlay");
+const overlayCtx = overlayCanvas.getContext("2d");
+const arenaCanvas = $("particles");
+const ctx = arenaCanvas.getContext("2d");
+
+const MP_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const DEFAULT_HINT = "Show your whole hand, palm toward the camera. Practice signs activate in 0.2 seconds. Match moves need 0.6 seconds.";
+
+let mode = "practice";
+let activeGesture = "fist";
+let prevGesture = "fist";
+let userScore = 0;
+let cpuScore = 0;
+let roundNum = 0;
+let lastRound = null;
+let cam = null;
+let retryCount = 0;
+let gestureAge = 1;
+let formed = false;
+let lockedPracticePose = null;
+let rawMetrics = { openness: 0.5, speed: 0, near: 0.4 };
+let smoothMetrics = { ...rawMetrics };
+let handCenter = null;
+
+const tracker = new Core.Tracker();
+const matchGate = new Core.HoldGate({ holdMs: 600, minFrames: 5 });
+const practiceGate = new Core.HoldGate({ holdMs: 200, minFrames: 3 });
+
+const matchOver = () => userScore >= 3 || cpuScore >= 3;
+const isStarTheme = () => document.documentElement.dataset.theme === "star";
+const displayName = g => !isStarTheme() && STARS[g].move ? RPS_NAMES[STARS[g].move] : STARS[g].name;
+const gestureForMove = m => GESTURE_KEYS.find(g => STARS[g].move === m);
+
+function setHint(text, progress = 0) {
+  $("hint").textContent = text;
+  $("hold").value = progress;
 }
 
-/* ============ MediaPipe ============ */
-let handLandmarker, poseLandmarker;
+function updateFormationUI() {
+  const info = STARS[activeGesture];
+  $("technique").textContent = formed ? displayName(activeGesture) : "Starlight dispersed";
+  $("element").textContent = formed ? info.element : "UNBOUND / STARFIELD";
+  $("techniqueNote").textContent = formed ? info.note : "Hold a hand sign to gather the stars.";
+  for (const btn of moveButtons) {
+    btn.setAttribute("aria-pressed", String(formed && btn.dataset.gesture === activeGesture));
+  }
+}
 
-async function init() {
-  // Start the models (network download + WASM init) and the camera permission
-  // prompt at the same time instead of one after another. getUserMedia's
-  // permission dialog and device startup don't need the models to be ready,
-  // so running them in parallel noticeably cuts the time to first frame.
-  const modelsPromise = (async () => {
-    const vision = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
-    return Promise.all([
-      HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 2
-      }),
-      PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      })
-    ]);
-  })();
+function setFormed(next) {
+  if (formed !== next) {
+    formed = next;
+    if (next) {
+      gestureAge = 0;
+    } else {
+      charge.update(false, 0, 0);
+      syncDrillUI();
+    }
+    updateFormationUI();
+  }
+}
 
-  const cameraPromise = navigator.mediaDevices.getUserMedia({
-    video: { width: 640, height: 480 }, audio: false
+function setGesture(g) {
+  if (g !== activeGesture) {
+    prevGesture = activeGesture;
+    gestureAge = 0;
+  }
+  activeGesture = g;
+  updateFormationUI();
+}
+
+function stepPracticeGate(gesture, hasHands, now) {
+  if (!gesture) {
+    lockedPracticePose = null;
+    practiceGate.reset();
+    setFormed(false);
+    return { fire: null, progress: 0 };
+  }
+  if (gesture === lockedPracticePose) {
+    if (activeGesture !== gesture) setGesture(gesture);
+    setFormed(true);
+    return { fire: null, progress: 1 };
+  }
+  if (lockedPracticePose) {
+    lockedPracticePose = null;
+    practiceGate.reset();
+  }
+  setFormed(false);
+  const res = practiceGate.update(gesture, hasHands, now);
+  if (res.fire) {
+    lockedPracticePose = res.fire;
+    setGesture(res.fire);
+    setFormed(true);
+    practiceGate.reset();
+  }
+  return res;
+}
+
+function syncModeUI() {
+  $("title").textContent = isStarTheme() ? "Star Clash" : "Rock Paper Scissors";
+  $("theme").textContent = isStarTheme() ? "Classic mode" : "Star mode";
+  $("practice").setAttribute("aria-pressed", String(mode === "practice"));
+  $("match").setAttribute("aria-pressed", String(mode === "match"));
+  $("practiceInfo").hidden = mode !== "practice";
+  $("matchInfo").hidden = mode !== "match";
+  $("reveal").hidden = mode !== "match";
+  $("score").textContent = `You ${userScore} · CPU ${cpuScore}`;
+  $("round").textContent = `Round ${lastRound ? roundNum : 1}`;
+  $("reveal").textContent = lastRound
+    ? `${STARS[gestureForMove(lastRound.player)].icon} VS ${STARS[gestureForMove(lastRound.machine)].icon}`
+    : "✦ VS ✦";
+
+  if (mode === "match") {
+    $("result").textContent = matchOver()
+      ? (userScore >= 3 ? "You win the match!" : "CPU wins the match.")
+      : (lastRound ? lastRound.result : "Show your move");
+    $("detail").textContent = lastRound
+      ? `You played ${displayName(gestureForMove(lastRound.player))}. CPU played ${displayName(gestureForMove(lastRound.machine))}.`
+      : "Fist (Golden Star), palm (Spiral Galaxy), or V (Starburst). Buttons and keys 1–3 work too.";
+  } else {
+    $("result").textContent = "Ignite your starlight";
+    $("detail").textContent = "Hold a sign to form a star, then move, open, or close your hand.";
+  }
+
+  for (const btn of moveButtons) {
+    const g = btn.dataset.gesture;
+    btn.disabled = mode === "match" && (!STARS[g].move || matchOver());
+    btn.querySelector("strong").textContent = displayName(g);
+  }
+  $("legendHint").textContent = mode === "match"
+    ? "3 match moves · extra star formations in practice"
+    : "8 one-hand poses + a two-hand constellation sign";
+  setGesture(activeGesture);
+  syncDrillUI();
+}
+
+function playMatchMove(gesture) {
+  if (mode !== "match" || matchOver() || !STARS[gesture]?.move) return;
+  const player = STARS[gesture].move;
+  const machine = RPS_MOVES[Math.floor(Math.random() * 3)];
+  let result = "Draw";
+  if (RPS_BEATS[player] === machine) { userScore++; result = "You win the round"; }
+  else if (player !== machine) { cpuScore++; result = "CPU wins the round"; }
+  roundNum++;
+  lastRound = { player, machine, result };
+  setGesture(gesture);
+  matchGate.reset(Boolean(cam?.ready));
+  syncModeUI();
+  if (cam?.ready) {
+    setHint(matchOver() ? "Select New match to play again." : "Move locked. Lower both hands out of frame.", 100);
+  }
+}
+
+function triggerGesture(gesture) {
+  if (mode === "match" && (!STARS[gesture]?.move || matchOver())) return;
+  setFormed(false);
+  if (!cam) setFormed(true);
+  if (mode === "match") {
+    playMatchMove(gesture);
+  } else {
+    setGesture(gesture);
+    practiceGate.reset();
+    $("result").textContent = `${displayName(gesture)} ignited`;
+    $("detail").textContent = "Use the sliders below or start the camera to shape the star.";
+  }
+}
+
+for (const btn of moveButtons) btn.onclick = () => triggerGesture(btn.dataset.gesture);
+
+function switchMode(next) {
+  if (mode === next) return;
+  mode = next;
+  lockedPracticePose = null;
+  setFormed(false);
+  matchGate.reset(Boolean(cam?.ready));
+  practiceGate.reset();
+  syncModeUI();
+  setHint(cam?.ready && mode === "match" ? "Lower both hands out of frame to begin." : DEFAULT_HINT);
+}
+
+$("practice").onclick = () => switchMode("practice");
+$("match").onclick = () => switchMode("match");
+$("theme").onclick = () => {
+  document.documentElement.dataset.theme = isStarTheme() ? "classic" : "star";
+  syncModeUI();
+};
+$("reset").onclick = () => {
+  userScore = cpuScore = roundNum = 0;
+  lastRound = null;
+  lockedPracticePose = null;
+  setFormed(false);
+  matchGate.reset(Boolean(cam?.ready));
+  syncModeUI();
+  setHint(cam?.ready ? "Lower both hands to start the new match." : DEFAULT_HINT);
+};
+
+document.addEventListener("keydown", e => {
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  const g = GESTURE_KEYS[Number(e.key) - 1];
+  if (g) { e.preventDefault(); triggerGesture(g); }
+});
+
+function syncManualControls() {
+  $("release").disabled = Boolean(cam);
+  for (const [id, key] of [["manualOpen", "openness"], ["manualSpeed", "speed"], ["manualNear", "near"]]) {
+    $(id + "Label").textContent = $(id).value + "%";
+    $(id).disabled = Boolean(cam);
+    if (!cam) rawMetrics[key] = Number($(id).value) / 100;
+  }
+  $("manualNote").textContent = cam
+    ? "Camera tracking controls the starlight. Stop the camera to use these sliders."
+    : "Buttons simulate a sign while the camera is off. Use Release / scatter to disperse the stars.";
+}
+
+for (const id of ["manualOpen", "manualSpeed", "manualNear"]) $(id).oninput = syncManualControls;
+$("release").onclick = () => {
+  if (cam) return;
+  lockedPracticePose = null;
+  practiceGate.reset();
+  setFormed(false);
+  $("result").textContent = "Starlight released";
+  $("detail").textContent = "Choose a formation or show a hand sign to gather the stars again.";
+};
+$("sensitivity").oninput = () => {
+  $("sensitivityValue").textContent = Number($("sensitivity").value).toFixed(1) + "×";
+};
+
+function clearTracking() {
+  tracker.clear();
+  handCenter = null;
+  lockedPracticePose = null;
+  practiceGate.reset();
+  setFormed(false);
+}
+
+function stopCamera(msg = DEFAULT_HINT, isError = false) {
+  const prev = cam;
+  cam = null;
+  if (prev?.frame) cancelAnimationFrame(prev.frame);
+  prev?.stream?.getTracks().forEach(tr => tr.stop());
+  prev?.landmarker?.close();
+  videoEl.srcObject = null;
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  $("emptyCamera").hidden = false;
+  $("emptyCamera").style.display = "flex";
+  $("camera").textContent = isError ? "Retry camera" : "Start camera";
+  $("cameraState").textContent = "OFFLINE";
+  $("inputSource").textContent = "MANUAL INPUT";
+  $("trackingState").textContent = "Manual practice available";
+  matchGate.reset();
+  clearTracking();
+  setHint(msg);
+  syncManualControls();
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    stopCamera("Camera access needs HTTPS or localhost in a browser. You can still use manual controls.", true);
+    return;
+  }
+  const session = { ready: false, lastVideo: -1, lastFrame: -Infinity };
+  cam = session;
+  clearTracking();
+  $("camera").textContent = "Cancel";
+  $("cameraState").textContent = "CONNECTING";
+  syncManualControls();
+  setHint("Allow camera access in your browser.");
+  let streamStarted = false;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+    if (cam !== session) { stream.getTracks().forEach(tr => tr.stop()); return; }
+    session.stream = stream;
+    stream.getVideoTracks().forEach(tr => tr.addEventListener("ended", () => {
+      if (cam === session) stopCamera("Camera disconnected. Retry or use manual controls.", true);
+    }, { once: true }));
+
+    videoEl.srcObject = stream;
+    await videoEl.play();
+    if (cam !== session) return;
+
+    $("emptyCamera").hidden = true;
+    $("emptyCamera").style.display = "none";
+    streamStarted = true;
+    setHint("Loading MediaPipe hand tracking…");
+
+    const q = retryCount ? `?retry=${retryCount}` : "";
+    const { FilesetResolver, HandLandmarker } = await import(`${MP_CDN}/vision_bundle.mjs${q}`).catch(err => { retryCount++; throw err; });
+    if (cam !== session) return;
+    const vision = await FilesetResolver.forVisionTasks(`${MP_CDN}/wasm`);
+    if (cam !== session) return;
+
+    const opts = {
+      baseOptions: { modelAssetPath: HAND_MODEL, delegate: "GPU" },
+      runningMode: "VIDEO",
+      numHands: 2,
+      minHandDetectionConfidence: 0.6,
+      minHandPresenceConfidence: 0.6,
+      minTrackingConfidence: 0.6,
+    };
+    let landmarker;
+    try {
+      landmarker = await HandLandmarker.createFromOptions(vision, opts);
+    } catch {
+      if (cam !== session) return;
+      opts.baseOptions.delegate = "CPU";
+      landmarker = await HandLandmarker.createFromOptions(vision, opts);
+    }
+    if (cam !== session) { landmarker.close(); return; }
+
+    session.landmarker = landmarker;
+    session.connections = HandLandmarker.HAND_CONNECTIONS;
+    session.ready = true;
+    session.lastFresh = performance.now();
+    rawMetrics = { openness: 0, speed: 0, near: 0 };
+    clearTracking();
+    matchGate.reset(mode === "match");
+    $("camera").textContent = "Stop camera";
+    $("cameraState").textContent = "LIVE";
+    $("inputSource").textContent = "LIVE HAND INPUT";
+    setHint(mode === "match" ? "Lower both hands out of frame to begin." : DEFAULT_HINT);
+    session.frame = requestAnimationFrame(ts => pollCamera(session, ts));
+  } catch (err) {
+    if (cam !== session) return;
+    const msg = err.name === "NotAllowedError"
+      ? "Allow camera access in browser settings, then retry."
+      : streamStarted
+        ? "MediaPipe could not load. Check your connection and retry."
+        : "Camera unavailable. Check the device or use manual controls.";
+    stopCamera(msg, true);
+  }
+}
+
+$("camera").onclick = () => cam ? stopCamera() : startCamera();
+
+function drawHandOverlay(landmarks, connections, primaryIdx) {
+  if (overlayCanvas.width !== videoEl.videoWidth || overlayCanvas.height !== videoEl.videoHeight) {
+    overlayCanvas.width = videoEl.videoWidth;
+    overlayCanvas.height = videoEl.videoHeight;
+  }
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  landmarks.forEach((lm, idx) => {
+    overlayCtx.strokeStyle = idx === primaryIdx ? "#ffd166" : "#7be0ff";
+    overlayCtx.lineWidth = 2;
+    overlayCtx.beginPath();
+    for (const { start, end } of connections) {
+      overlayCtx.moveTo(lm[start].x * overlayCanvas.width, lm[start].y * overlayCanvas.height);
+      overlayCtx.lineTo(lm[end].x * overlayCanvas.width, lm[end].y * overlayCanvas.height);
+    }
+    overlayCtx.stroke();
+    for (const tip of [0, 4, 8, 12, 16, 20]) {
+      overlayCtx.fillStyle = "#fff8dc";
+      overlayCtx.beginPath();
+      overlayCtx.arc(lm[tip].x * overlayCanvas.width, lm[tip].y * overlayCanvas.height, 3.2, 0, Math.PI * 2);
+      overlayCtx.fill();
+    }
   });
-
-  const [[hl, pl], stream] = await Promise.all([modelsPromise, cameraPromise]);
-  handLandmarker = hl;
-  poseLandmarker = pl;
-
-  video.srcObject = stream;
-  await new Promise(r => video.onloadeddata = r);
-  overlayCanvas.width  = video.videoWidth;
-  overlayCanvas.height = video.videoHeight;
-
-  loadingEl.style.display = "none";
-  requestAnimationFrame(loop);
 }
 
-function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function handleDetections(res, now) {
+  const hands = res.landmarks || [];
+  const aspect = videoEl.videoWidth / videoEl.videoHeight || 4 / 3;
+  const measured = hands.map(h => Core.measure(h, aspect));
+  let primary = -1;
+  const valid = measured.map((m, i) => ({ m, i })).filter(item => item.m);
+  if (valid.length) {
+    valid.sort((a, b) => handCenter
+      ? Math.hypot(a.m.center.x - handCenter.x, a.m.center.y - handCenter.y) - Math.hypot(b.m.center.x - handCenter.x, b.m.center.y - handCenter.y)
+      : b.m.palmSize - a.m.palmSize);
+    primary = valid[0].i;
+  }
+  drawHandOverlay(hands, cam.connections, primary);
 
-/* ============ Neon-style skeleton drawing ============ */
-function px(lm) {
-  return { x: lm.x * overlayCanvas.width, y: lm.y * overlayCanvas.height };
+  let detected = null;
+  if (primary >= 0) {
+    if (handCenter && Math.hypot(measured[primary].center.x - handCenter.x, measured[primary].center.y - handCenter.y) > 0.35) {
+      tracker.clear();
+    }
+    const s = tracker.update(hands[primary], now, aspect);
+    rawMetrics = { openness: s.openness, speed: s.speed, near: s.near };
+    handCenter = s.center;
+    detected = Core.seal(measured) || (hands.length === 1 ? s.gesture : null);
+    if (mode === "match" && detected === "tiger") detected = "victory";
+    $("trackingState").textContent = hands.length === 2
+      ? (detected === "clone" ? "Two-hand cluster detected" : "Two hands · bring two V signs together")
+      : (s.gesture ? `${displayName(s.gesture)} sign` : "No recognized sign · stars dispersed");
+  } else {
+    clearTracking();
+    rawMetrics = { openness: 0, speed: 0, near: 0 };
+    $("trackingState").textContent = "Waiting for your hand";
+  }
+
+  const gate = stepPracticeGate(mode === "match" && !STARS[detected]?.move ? null : detected, hands.length > 0, now);
+
+  if (mode === "match") {
+    if (matchOver()) { setHint("Select New match to play again.", 100); return; }
+    const mPose = STARS[detected]?.move ? detected : null;
+    const mGate = matchGate.update(mPose, hands.length > 0, now);
+    if (mGate.fire) { playMatchMove(mGate.fire); return; }
+    if (mGate.locked) setHint("Move locked. Lower both hands out of frame.", 100);
+    else if (mPose) setHint(`${displayName(mPose)} detected · hold steady`, mGate.progress * 100);
+    else setHint(hands.length > 1 ? "Show one hand for a match move." : hands.length ? "Use a fist, open palm, or two-finger V." : "Show one hand to the camera.");
+  } else if (formed) {
+    if (gate.fire) {
+      $("result").textContent = `${displayName(gate.fire)} ignited`;
+      $("detail").textContent = "Keep the sign visible to hold the star. Relax or lower your hand to scatter the stars.";
+    }
+    setHint(`${displayName(activeGesture)} active · keep the sign visible`, 100);
+  } else {
+    setHint(detected ? `${displayName(detected)} detected · hold steady` : hands.length ? "No recognized sign · stars dispersed." : "Show a hand sign to gather the stars.", gate.progress * 100);
+  }
 }
 
-/* Glowing line: outer halo + inner bright core */
-function glowLine(ctx, a, b, color, width) {
+function pollCamera(session, now) {
+  if (cam !== session) return;
+  if (videoEl.readyState >= 2 && videoEl.currentTime !== session.lastVideo && now - session.lastFrame >= 30) {
+    session.lastVideo = videoEl.currentTime;
+    session.lastFrame = now;
+    session.lastFresh = now;
+    session.stale = false;
+    try {
+      handleDetections(session.landmarker.detectForVideo(videoEl, now), now);
+    } catch {
+      stopCamera("Tracking stopped. Retry camera or use manual controls.", true);
+      return;
+    }
+  }
+  if (!session.stale && now - session.lastFresh > 750) {
+    session.stale = true;
+    clearTracking();
+    rawMetrics = { openness: 0, speed: 0, near: 0 };
+    matchGate.reset(matchGate.locked);
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    $("trackingState").textContent = "No fresh camera frames";
+    setHint("Camera paused or stalled. Waiting for fresh video, or stop and retry.");
+  }
+  session.frame = requestAnimationFrame(ts => pollCamera(session, ts));
+}
+
+addEventListener("pagehide", () => { if (cam) stopCamera(); });
+
+// ============================================================================
+// Star Target Training Drill
+// ============================================================================
+const charge = new Core.Charge();
+const drill = {
+  enabled: false,
+  score: 0,
+  combo: 0,
+  hits: 0,
+  aim: { x: 0.8, y: 0.32 },
+  pointer: false,
+  shots: [],
+  targets: [{ x: 0.2, y: 0.32 }, { x: 0.8, y: 0.32 }, { x: 0.7, y: 0.62 }],
+  flashes: [],
+};
+
+function syncDrillUI() {
+  const inPractice = mode === "practice";
+  if (!inPractice) { drill.enabled = false; charge.update(false, 0, 0); drill.shots = []; }
+  $("training").disabled = !inPractice;
+  $("training").setAttribute("aria-pressed", String(drill.enabled));
+  $("arena").classList.toggle("training-on", drill.enabled);
+  $("cast").disabled = !inPractice || !drill.enabled || !formed || charge.value < 1;
+  $("drillScore").textContent = drill.score;
+  $("combo").textContent = drill.combo;
+  const pct = Math.floor(charge.value * 100);
+  $("charge").value = pct;
+  $("chargeValue").textContent = pct + "%";
+}
+
+$("training").onclick = () => {
+  if (mode !== "practice") return;
+  drill.enabled = !drill.enabled;
+  charge.update(false, 0, 0);
+  drill.shots = [];
+  $("drillMessage").textContent = drill.enabled
+    ? "Hold a sign to charge. Aim with your hand, pointer or arrow keys; press Space or tap a target star to launch."
+    : "Targets off. Your star formations still work in free practice.";
+  syncDrillUI();
+};
+
+$("resetDrill").onclick = () => {
+  drill.score = drill.combo = drill.hits = 0;
+  drill.shots = [];
+  drill.flashes = [];
+  charge.update(false, 0, 0);
+  drill.targets = [{ x: 0.2, y: 0.32 }, { x: 0.8, y: 0.32 }, { x: 0.7, y: 0.62 }];
+  $("drillMessage").textContent = "Training score reset.";
+  syncDrillUI();
+};
+
+function launchStarBolt() {
+  if (mode !== "practice" || !drill.enabled || !formed || !charge.consume()) return false;
+  const to = { ...drill.aim };
+  drill.shots.push({
+    from: { x: anchor.x / arenaW, y: anchor.y / arenaH },
+    to,
+    age: 0,
+    duration: 0.3 + Math.hypot(to.x * arenaW - anchor.x, to.y * arenaH - anchor.y) / 1800,
+    color: STARS[activeGesture].colors[0],
+    power: Core.energy(smoothMetrics.openness, smoothMetrics.speed, smoothMetrics.near),
+  });
+  $("drillMessage").textContent = displayName(activeGesture) + " launched!";
+  syncDrillUI();
+  return true;
+}
+
+$("cast").onclick = launchStarBolt;
+
+function aimAtEvent(e) {
+  const rect = $("arena").getBoundingClientRect();
+  drill.aim = { x: Core.clamp((e.clientX - rect.left) / rect.width), y: Core.clamp((e.clientY - rect.top) / rect.height) };
+  drill.pointer = true;
+}
+
+$("arena").addEventListener("pointermove", e => { if (drill.enabled) aimAtEvent(e); });
+$("arena").addEventListener("pointerdown", e => {
+  if (drill.enabled) {
+    $("arena").focus({ preventScroll: true });
+    aimAtEvent(e);
+    launchStarBolt();
+  }
+});
+$("arena").addEventListener("pointerleave", () => { drill.pointer = false; });
+
+document.addEventListener("keydown", e => {
+  const deltas = { ArrowLeft: [-0.025, 0], ArrowRight: [0.025, 0], ArrowUp: [0, -0.025], ArrowDown: [0, 0.025] };
+  if (drill.enabled && mode === "practice" && deltas[e.key] && !e.altKey && !e.ctrlKey && !e.metaKey && !e.target.closest('input,textarea,select,summary,[contenteditable="true"]')) {
+    e.preventDefault();
+    const [dx, dy] = deltas[e.key];
+    drill.aim = { x: Core.clamp(drill.aim.x + dx), y: Core.clamp(drill.aim.y + dy) };
+    drill.pointer = true;
+    return;
+  }
+  if (e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      !e.target.closest('input,textarea,select,summary,[contenteditable="true"]') &&
+      !e.target.closest("button:not([data-gesture]):not(#cast)") &&
+      mode === "practice" && drill.enabled) {
+    e.preventDefault();
+    if (!e.repeat) launchStarBolt();
+  }
+});
+
+function strokeStarPoly(cx, cy, r, points = 5, innerRatio = 0.42, rot = 0) {
+  const verts = StarFX.makeStarPoly(points, r, r * innerRatio, rot);
+  ctx.beginPath();
+  verts.forEach(([vx, vy], idx) => idx ? ctx.lineTo(cx + vx, cy + vy) : ctx.moveTo(cx + vx, cy + vy));
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function renderDrill(dt, power, reduced) {
+  charge.update(drill.enabled && mode === "practice" && formed, dt, power);
+  syncDrillUI();
+  if (!drill.enabled || mode !== "practice") return;
+  if (cam && handCenter && !drill.pointer) {
+    drill.aim = { x: Core.clamp(1 - handCenter.x), y: Core.clamp(handCenter.y) };
+  }
+
   ctx.save();
-  ctx.lineCap = "round";
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 14;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  const targetR = Math.max(16, Math.min(arenaW, arenaH) * 0.056);
+
+  for (const [idx, tgt] of drill.targets.entries()) {
+    const sx = tgt.x * arenaW;
+    const sy = tgt.y * arenaH;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "#ffd166";
+    ctx.fillStyle = "#111829c8";
+    ctx.beginPath();
+    ctx.arc(sx, sy, targetR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Inner glowing 5-point star target
+    ctx.strokeStyle = "#fff1b8";
+    ctx.lineWidth = 1.1;
+    strokeStarPoly(sx, sy, targetR * 0.72, 5, 0.42, clockSec * 0.6 + idx);
+    ctx.fillStyle = "#fff1b8";
+    ctx.font = "bold 10px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(String(idx + 1), sx, sy + 3);
+  }
+
+  const ax = drill.aim.x * arenaW;
+  const ay = drill.aim.y * arenaH;
+  ctx.strokeStyle = charge.value >= 1 ? "#ffd166" : "#a3c4e6";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(ax - 10, ay); ctx.lineTo(ax + 10, ay);
+  ctx.moveTo(ax, ay - 10); ctx.lineTo(ax, ay + 10);
+  ctx.stroke();
+
+  const aliveShots = [];
+  for (const shot of drill.shots) {
+    shot.age += dt;
+    const t = reduced ? 1 : Core.clamp(shot.age / shot.duration);
+    const sx = (shot.from.x + (shot.to.x - shot.from.x) * t) * arenaW;
+    const sy = (shot.from.y + (shot.to.y - shot.from.y) * t) * arenaH;
+
+    if (t >= 1) {
+      const hit = drill.targets.find(tgt => Math.hypot((tgt.x - shot.to.x) * arenaW, (tgt.y - shot.to.y) * arenaH) <= targetR + 7);
+      if (hit) {
+        drill.hits++;
+        drill.combo++;
+        const pts = Math.round(50 + shot.power * 50) + Math.min(drill.combo, 10) * 10;
+        drill.score += pts;
+        drill.flashes.push({ x: hit.x, y: hit.y, life: 0.48, color: shot.color });
+        const h = drill.hits;
+        hit.x = 0.14 + (h * 0.271 % 1) * 0.72;
+        hit.y = 0.24 + (h * 0.173 % 1) * 0.38;
+        $("drillMessage").textContent = `Star hit! +${pts} · Combo ${drill.combo}`;
+      } else {
+        drill.combo = 0;
+        $("drillMessage").textContent = "Miss. Aim the crosshair at a target star and try again.";
+      }
+    } else {
+      const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, 16);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.25, shot.color);
+      grad.addColorStop(1, shot.color + "00");
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx - 16, sy - 16, 32, 32);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      strokeStarPoly(sx, sy, 9, 5, 0.42, shot.age * 10);
+      aliveShots.push(shot);
+    }
+  }
+  drill.shots = aliveShots;
+  drill.flashes = drill.flashes.filter(fl => {
+    fl.life -= dt;
+    if (fl.life <= 0 || reduced) return false;
+    ctx.globalAlpha = fl.life / 0.48;
+    ctx.strokeStyle = fl.color;
+    ctx.lineWidth = 1.6;
+    strokeStarPoly(fl.x * arenaW, fl.y * arenaH, targetR + (1 - fl.life / 0.48) * 30, 5, 0.42, (1 - fl.life) * 2);
+    return true;
+  });
+  ctx.restore();
+  syncDrillUI();
+}
+
+// ============================================================================
+// Starlight Particle Engine (WebGL Enhanced + 2D Star Fallback)
+// ============================================================================
+const FX = StarFX;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+let arenaW = 0, arenaH = 0, dpr = 1;
+let lastTs = 0, lastHudTs = 0, clockSec = 0;
+let anchor = { x: 0, y: 0 };
+let needsClear = true;
+let formBlend = 0;
+let gpuRenderer = null;
+
+function fallbackTo2D() {
+  const prev = gpuRenderer;
+  gpuRenderer = null;
+  prev?.dispose();
+  needsClear = true;
+  $("visualStatus").textContent = "Standard starlight effects (2D)";
+  $("retryVisuals").hidden = false;
+  $("retryVisuals").textContent = window.starGraphicsFailed ? "Reload graphics" : "Retry enhanced effects";
+}
+
+function initGpu() {
+  try {
+    gpuRenderer = window.StarGraphics.createRenderer({ count: PARTICLE_COUNT, onLost: fallbackTo2D });
+    gpuRenderer.resize(arenaW, arenaH, dpr);
+    needsClear = true;
+    $("visualStatus").textContent = "Enhanced WebGL starlight";
+    $("retryVisuals").hidden = true;
+  } catch {
+    fallbackTo2D();
+  }
+}
+
+$("retryVisuals").addEventListener("click", () => window.starGraphicsFailed ? location.reload() : initGpu());
+addEventListener("pagehide", fallbackTo2D);
+addEventListener("pageshow", e => { if (e.persisted && !gpuRenderer) initGpu(); });
+
+const PARTICLE_COUNT = 1500;
+const particles = Array.from({ length: PARTICLE_COUNT }, (_, idx) => ({
+  ...FX.seed(idx),
+  x: 0, y: 0, vx: 0, vy: 0,
+  size: 0.7 + (idx % 5) * 0.18,
+}));
+
+// Pre-rendered 2D 4-point glowing star sprites for each technique color
+const sprites = {};
+for (const [key, info] of Object.entries(STARS)) {
+  sprites[key] = info.colors.map(col => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 28;
+    const sctx = c.getContext("2d");
+    const rad = sctx.createRadialGradient(14, 14, 0, 14, 14, 13);
+    rad.addColorStop(0, "#ffffff");
+    rad.addColorStop(0.22, col);
+    rad.addColorStop(0.5, col + "70");
+    rad.addColorStop(1, col + "00");
+    sctx.fillStyle = rad;
+    sctx.fillRect(0, 0, 28, 28);
+    // Crisp 4-point star glint
+    sctx.fillStyle = "#ffffffdd";
+    sctx.beginPath();
+    sctx.moveTo(14, 1); sctx.lineTo(15.6, 12.4); sctx.lineTo(27, 14); sctx.lineTo(15.6, 15.6);
+    sctx.lineTo(14, 27); sctx.lineTo(12.4, 15.6); sctx.lineTo(1, 14); sctx.lineTo(12.4, 12.4);
+    sctx.closePath();
+    sctx.fill();
+    return c;
+  });
+}
+
+function resizeArena() {
+  const rect = $("arena").getBoundingClientRect();
+  const prevW = arenaW, prevH = arenaH;
+  arenaW = rect.width;
+  arenaH = rect.height;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  arenaCanvas.width = Math.round(arenaW * dpr);
+  arenaCanvas.height = Math.round(arenaH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  anchor = { x: arenaW / 2, y: arenaH * 0.48 };
+  for (const p of particles) {
+    const sc = FX.scatter(p, clockSec, arenaW, arenaH);
+    p.x = prevW ? (p.x / prevW) * arenaW : sc.x;
+    p.y = prevH ? (p.y / prevH) * arenaH : sc.y;
+    p.vx = p.vy = 0;
+  }
+  needsClear = true;
+  if (gpuRenderer) {
+    try { gpuRenderer.resize(arenaW, arenaH, dpr); } catch { fallbackTo2D(); }
+  }
+}
+
+new ResizeObserver(resizeArena).observe($("arena"));
+resizeArena();
+
+function strokePolyline(pts, color, width, alpha) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
-  ctx.globalAlpha = 0.9;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(255,255,255,.85)";
-  ctx.lineWidth = Math.max(1, width * 0.35);
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  ctx.restore();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  pts.forEach((pt, idx) => idx ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
+  ctx.stroke();
 }
 
-/* Glowing joint dot: halo circle + white bright core */
-function glowDot(ctx, p, color, r) {
-  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.6);
-  g.addColorStop(0, color);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2); ctx.fill();
-}
+// Draw crisp glowing celestial star geometry lines on top of the particle cloud
+function drawStarOverlay(gesture, cx, cy, rad, time, power, alpha = 1) {
+  const col = STARS[gesture].colors[0];
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-/* Body skeleton: colored by body part (torso gold, arms cyan, legs purple, face pink) */
-const POSE_COLOR_OF = i =>
-  i <= 10 ? "#ff8fd8" :                       // face
-  (i === 11 || i === 12 || i === 23 || i === 24) ? "#ffd166" : // torso endpoints
-  (i <= 22) ? "#00e5ff" :                     // arms/hands
-  "#b388ff";                                  // legs/feet
-
-function drawPoseGlow(lm) {
-  const ctx = overlayCtx;
-  for (const c of PoseLandmarker.POSE_CONNECTIONS) {
-    const a = lm[c.start], b = lm[c.end];
-    if (a.visibility < 0.5 || b.visibility < 0.5) continue;
-    const pa = px(a), pb = px(b);
-    // gradient between the two endpoint colors
-    const grad = ctx.createLinearGradient(pa.x, pa.y, pb.x, pb.y);
-    grad.addColorStop(0, POSE_COLOR_OF(c.start));
-    grad.addColorStop(1, POSE_COLOR_OF(c.end));
-    glowLine(ctx, pa, pb, POSE_COLOR_OF(c.end), 4);
-    ctx.save();
-    ctx.strokeStyle = grad; ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.globalAlpha = 0.7;
-    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
-    ctx.restore();
-  }
-  for (let i = 0; i < lm.length; i++) {
-    if (i > 10 && lm[i].visibility < 0.5) continue;
-    if (i > 0 && i <= 10) continue;           // only keep the nose tip on the face, to avoid clutter
-    glowDot(overlayCtx, px(lm[i]), POSE_COLOR_OF(i), i === 0 ? 6 : 4.5);
-  }
-}
-
-/* Hands: each finger its own color, right hand in bright colors, left hand gray-blue */
-const FINGER_COLORS = ["#ff5f7a", "#ffd166", "#06f7a1", "#4cc9f0", "#c77dff"];
-function fingerOf(i) {
-  if (i >= 1  && i <= 4)  return 0;   // thumb
-  if (i >= 5  && i <= 8)  return 1;   // index
-  if (i >= 9  && i <= 12) return 2;   // middle
-  if (i >= 13 && i <= 16) return 3;   // ring
-  if (i >= 17 && i <= 20) return 4;   // pinky
-  return -1;                          // wrist/palm
-}
-
-function drawHandGlow(lm, isRight) {
-  const ctx = overlayCtx;
-  for (const c of HandLandmarker.HAND_CONNECTIONS) {
-    const f = Math.max(fingerOf(c.start), fingerOf(c.end));
-    const color = !isRight ? "#7a8ba8"
-      : (f >= 0 ? FINGER_COLORS[f] : "#ffffff");
-    glowLine(ctx, px(lm[c.start]), px(lm[c.end]), color, isRight ? 4 : 3);
-  }
-  for (let i = 0; i < lm.length; i++) {
-    const f = fingerOf(i);
-    const color = !isRight ? "#9fb0c8"
-      : (f >= 0 ? FINGER_COLORS[f] : "#ffffff");
-    // enlarge fingertip dots so they stand out
-    const tip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
-    glowDot(ctx, px(lm[i]), color, tip ? 6 : 4);
-  }
-  if (isRight) {
-    // right-hand label
-    const w = px(lm[0]);
-    ctx.save();
-    ctx.font = "bold 16px 'Microsoft JhengHei', sans-serif";
-    ctx.shadowColor = "#00ff88"; ctx.shadowBlur = 10;
-    ctx.fillStyle = "#00ff88";
-    ctx.scale(-1, 1);   // cancel out the CSS mirror so the text isn't reversed
-    ctx.fillText("Control Hand R", -w.x - 120, w.y + 28);
-    ctx.restore();
-  }
-}
-
-/* Openness of the hand: average fingertip-to-wrist distance / palm reference length */
-function computeOpenness(lm) {
-  const wrist = lm[0];
-  const palmLen = dist2D(wrist, lm[9]) || 1e-6;   // wrist -> middle finger base
-  const tips = [4, 8, 12, 16, 20];
-  let sum = 0;
-  for (const i of tips) sum += dist2D(wrist, lm[i]);
-  const ratio = (sum / tips.length) / palmLen;
-  // ~0.9 for a fist, ~1.9 fully open -> mapped to 0..1
-  return Math.min(1, Math.max(0, (ratio - 1.0) / 0.85));
-}
-
-let lastVideoTime = -1;
-
-function loop() {
-  requestAnimationFrame(loop);
-  if (video.currentTime === lastVideoTime) { drawParticles(); return; }
-  lastVideoTime = video.currentTime;
-  const nowMs = performance.now();
-
-  const handRes = handLandmarker.detectForVideo(video, nowMs);
-  const poseRes = poseLandmarker.detectForVideo(video, nowMs);
-
-  /* --- draw detection results on top of the camera feed --- */
-  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-  if (poseRes.landmarks) {
-    for (const lm of poseRes.landmarks) drawPoseGlow(lm);
-  }
-
-  /* --- find the right hand (the image isn't mirrored, so the user's right hand is labeled "Left") --- */
-  let rightHand = null;
-  if (handRes.landmarks && handRes.landmarks.length) {
-    for (let i = 0; i < handRes.landmarks.length; i++) {
-      const label = handRes.handednesses?.[i]?.[0]?.categoryName;
-      const isRight = (label === "Left");
-      drawHandGlow(handRes.landmarks[i], isRight);
-      if (isRight) rightHand = handRes.landmarks[i];
+  if (gesture === "fist") {
+    // Iconic 5-pointed star outline + inner star glow + orbital ring
+    const rot = Math.sin(time * 0.45) * 0.22 + time * 0.28;
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.65 * alpha;
+    ctx.lineWidth = 1.6;
+    strokeStarPoly(cx, cy, rad * 1.12, 5, 0.40, rot);
+    ctx.strokeStyle = "#fff9db";
+    ctx.globalAlpha = 0.45 * alpha;
+    ctx.lineWidth = 0.9;
+    strokeStarPoly(cx, cy, rad * 0.56, 5, 0.42, rot);
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.25 * alpha;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rad * 1.08, rad * 0.36, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (gesture === "victory") {
+    // 12-ray starburst nova + central 5-point star
+    for (let s = 0; s < 12; s++) {
+      const pts = Array.from({ length: 18 }, (_, k) => {
+        const pt = FX.starRay(s, k / 17, time);
+        return { x: cx + pt.x * rad, y: cy + pt.y * rad };
+      });
+      strokePolyline(pts, col, 2.6, (0.16 + 0.16 * power) * alpha);
+      strokePolyline(pts, "#fffbe6", 0.9, (0.48 + 0.32 * power) * alpha);
     }
-    // if only one hand is seen and it wasn't labeled right, use it anyway to avoid flicker at the detection boundary
-    if (!rightHand && handRes.landmarks.length === 1) rightHand = handRes.landmarks[0];
+    ctx.strokeStyle = "#fffbe6";
+    ctx.globalAlpha = 0.65 * alpha;
+    ctx.lineWidth = 1.3;
+    strokeStarPoly(cx, cy, rad * 0.56, 5, 0.42, time * 0.9);
+  } else if (gesture === "palm") {
+    // 4-arm spiral galaxy curves + center star
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = 0.38 * alpha;
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.beginPath();
+      for (let k = 0; k < 44; k++) {
+        const t = k / 43;
+        const ang = (arm * Math.PI) / 2 + time * 0.65 + t * 1.65;
+        const r = rad * (0.20 + t * 1.25);
+        const px = cx + Math.cos(ang) * r;
+        const py = cy + Math.sin(ang) * r;
+        k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.55 * alpha;
+    strokeStarPoly(cx, cy, rad * 0.34, 5, 0.40, time * 0.6);
+  } else if (gesture === "point") {
+    // Shooting star 5-point head
+    ctx.strokeStyle = "#fff4cc";
+    ctx.globalAlpha = 0.72 * alpha;
+    ctx.lineWidth = 1.5;
+    strokeStarPoly(cx, cy - rad * 0.78, rad * 0.78, 5, 0.40, time * 0.65);
+  } else if (gesture === "horns") {
+    // 8-point Polar Star Crown
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.62 * alpha;
+    ctx.lineWidth = 1.5;
+    strokeStarPoly(cx, cy, rad * 1.32, 8, 0.34, time * 0.24);
+    ctx.strokeStyle = "#fff7cc";
+    ctx.globalAlpha = 0.32 * alpha;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 1.28, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (gesture === "tiger") {
+    // Supernova 8-point flare core
+    ctx.strokeStyle = "#fff0b3";
+    ctx.globalAlpha = 0.62 * alpha;
+    ctx.lineWidth = 1.4;
+    strokeStarPoly(cx, cy + rad * 0.15, rad * 0.96, 8, 0.34, -time * 0.55);
+  } else if (gesture === "dragon") {
+    // Draco constellation connecting lines + star nodes
+    const pts = FX.DRACO_NODES.map(([nx, ny]) => ({ x: cx + nx * rad * 1.15, y: cy + ny * rad * 1.15 }));
+    strokePolyline(pts, col, 1.4, 0.5 * alpha);
+    ctx.strokeStyle = "#eafffc";
+    ctx.globalAlpha = 0.7 * alpha;
+    ctx.lineWidth = 1.1;
+    pts.forEach((pt, idx) => strokeStarPoly(pt.x, pt.y, rad * 0.18, 5, 0.42, time * 0.8 + idx));
+  } else if (gesture === "clone") {
+    // Three orbiting 5-point stars
+    for (const slot of [-1, 0, 1]) {
+      const sc = slot === 0 ? 0.96 : 0.76;
+      const sx = cx + slot * rad * 1.38;
+      const sy = cy + Math.sin(time * 1.4 + slot * 1.8) * rad * 0.12;
+      ctx.strokeStyle = slot === 0 ? "#ffffff" : col;
+      ctx.globalAlpha = (slot === 0 ? 0.72 : 0.55) * alpha;
+      ctx.lineWidth = 1.4;
+      strokeStarPoly(sx, sy, rad * sc, 5, 0.40, time * (slot === 0 ? 0.55 : -0.7) + slot);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function animate(ts) {
+  requestAnimationFrame(animate);
+  if (document.hidden) return;
+  const reduced = reducedMotion.matches;
+  if (ts - lastTs < (reduced ? 100 : 12)) return;
+  const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.25) : 1 / 60;
+  lastTs = ts;
+
+  const sens = Number($("sensitivity").value);
+  const lerp = 1 - Math.exp(-dt * (14 + sens * 7));
+  for (const k of ["openness", "speed", "near"]) {
+    const targetVal = k === "speed" ? Core.clamp(rawMetrics[k] * sens) : rawMetrics[k];
+    smoothMetrics[k] += (targetVal - smoothMetrics[k]) * lerp;
+  }
+  if (!reduced) clockSec += dt * (0.9 + smoothMetrics.speed * 2.4);
+  const time = reduced ? 0 : clockSec;
+  const power = Core.energy(smoothMetrics.openness, smoothMetrics.speed, smoothMetrics.near);
+  const info = STARS[activeGesture];
+
+  gestureAge += dt;
+  formBlend = reduced
+    ? (formed ? 1 : 0)
+    : formBlend + ((formed ? 1 : 0) - formBlend) * (1 - Math.exp(-dt * (formed ? 12 : 7)));
+  if (!formed && formBlend < 0.001) formBlend = 0;
+
+  if (ts - lastHudTs > 80) {
+    lastHudTs = ts;
+    const fmt = v => Math.round(v * 100) + "%";
+    for (const [id, val] of [["open", smoothMetrics.openness], ["speed", smoothMetrics.speed], ["near", smoothMetrics.near], ["intensity", power]]) {
+      $(id + "Value").textContent = fmt(val);
+      $(id + "Bar").style.width = fmt(val);
+    }
+    $("energyValue").textContent = fmt(power);
   }
 
-  if (rightHand) {
-    handDetected = true;
-    rawOpenness = computeOpenness(rightHand);
+  const scaleFactor = (0.68 + 0.55 * smoothMetrics.openness) * (0.82 + 0.52 * smoothMetrics.near);
+  const bounds = {
+    fist: [1.25, 1.25], palm: [1.5, 1.5], victory: [2, 2], point: [1.1, 1.9],
+    pinch: [1.1, 1.9], horns: [1.45, 1.45], clone: [2.2, 1.2], tiger: [1.1, 1.9], dragon: [1.3, 1.5]
+  }[activeGesture];
+  let rad = Math.min(arenaW * 0.25, arenaH * 0.29) * scaleFactor;
+  rad = Math.min(rad, arenaW / (2 * bounds[0] + 0.65), (arenaH - 85) / (bounds[1] * 2 + 0.1));
 
-    /* distance estimate: the larger the hand appears, the closer to the camera -> smaller particle range */
-    const handSize = dist2D(rightHand[0], rightHand[9]);   // 0.04(far) ~ 0.30(near)
-    const near = Math.min(1, Math.max(0, (handSize - 0.05) / 0.22)); // 0=far 1=near
-    rawDistScale = 1.6 - near * 1.3;   // far: 1.6x -> near: 0.3x
+  const isTall = activeGesture === "point" || activeGesture === "tiger";
+  const baseY = isTall || activeGesture === "pinch" ? arenaH * 0.54 : arenaH * 0.48;
+  const desired = {
+    x: handCenter ? arenaW * (0.5 + (0.5 - handCenter.x) * 0.9) : arenaW / 2,
+    y: handCenter ? baseY + (handCenter.y - 0.5) * arenaH * 0.3 : baseY,
+  };
+  desired.x = Core.clamp(desired.x, rad * bounds[0] + 12, arenaW - rad * bounds[0] - 12);
+  desired.y = Core.clamp(desired.y, 42 + rad * (isTall ? 1.5 : bounds[1] * 0.7), arenaH - 65 - rad * (isTall ? 0.9 : bounds[1] * 0.7));
 
-    /* fist -> open transition: switch shape + color */
-    const isClosed = rawOpenness < 0.25;
-    const isOpen   = rawOpenness > 0.65;
-    if (isClosed) wasClosed = true;
-    if (wasClosed && isOpen) {
-      wasClosed = false;
-      shapeIdx   = (shapeIdx + 1) % SHAPES.length;
-      paletteIdx = (paletteIdx + 1) % PALETTES.length;
-      applyShape();
-    }
+  const anchorLerp = reduced ? 1 : 1 - Math.exp(-dt * (12 + sens * 6));
+  anchor.x += (desired.x - anchor.x) * anchorLerp;
+  anchor.y += (desired.y - anchor.y) * anchorLerp;
 
-    /* update the info panel */
-    if (isClosed) {
-      handEl.textContent = "✊ Fist";
-      handEl.className = "closed";
-    } else if (isOpen) {
-      handEl.textContent = "🖐 Open";
-      handEl.className = "open";
+  ctx.globalCompositeOperation = "source-over";
+  if (needsClear || reduced) {
+    ctx.clearRect(0, 0, arenaW, arenaH);
+    needsClear = false;
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = `rgba(11,16,33,${reduced ? 1 : 1 - Math.exp(-dt * 15)})`;
+  ctx.fillRect(0, 0, arenaW, arenaH);
+
+  // Soft celestial halo behind the star
+  const halo = ctx.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, rad * 1.55);
+  halo.addColorStop(0, activeGesture === "pinch" ? "#120922" : info.colors[0] + "22");
+  halo.addColorStop(0.5, info.colors[0] + "09");
+  halo.addColorStop(1, info.colors[0] + "00");
+  ctx.fillStyle = halo;
+  ctx.globalAlpha = (0.42 + power * 0.34) * formBlend;
+  ctx.fillRect(0, 0, arenaW, arenaH);
+
+  // Dark eclipse core for pinch gesture
+  if (activeGesture === "pinch" && formBlend > 0.01) {
+    ctx.globalAlpha = 0.94 * formBlend;
+    ctx.fillStyle = "#06040e";
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y + rad * 0.18, rad * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.globalCompositeOperation = "lighter";
+  if (formBlend > 0.01) drawStarOverlay(activeGesture, anchor.x, anchor.y, rad, time, power, formBlend);
+
+  const fade = reduced ? 1 : 1 - Math.exp(-gestureAge * 9);
+  const stiffness = 20 + sens * 6;
+
+  for (const p of particles) {
+    const tPos = formBlend > 0 ? FX.target(activeGesture, p, time) : { x: 0, y: 0, z: 0 };
+    const jitter = reduced ? 0 : smoothMetrics.speed * 0.055 * rad;
+    const sc = FX.scatter(p, time, arenaW, arenaH);
+    const formedPos = {
+      x: anchor.x + tPos.x * rad + Math.sin(time * 2 + p.a * 3) * jitter,
+      y: anchor.y + tPos.y * rad + Math.cos(time * 1.7 + p.a * 2) * jitter,
+    };
+    const dest = {
+      x: sc.x + (formedPos.x - sc.x) * formBlend,
+      y: sc.y + (formedPos.y - sc.y) * formBlend,
+    };
+    const prevX = p.x, prevY = p.y;
+    if (reduced) {
+      p.x = dest.x; p.y = dest.y; p.vx = p.vy = 0;
     } else {
-      handEl.textContent = "🤏 Half Open";
-      handEl.className = "open";
+      FX.spring(p, dest, dt, stiffness);
     }
-    openPctEl.textContent = Math.round(rawOpenness*100) + "%";
-    openBarEl.style.width = (rawOpenness*100) + "%";
-    distEl.textContent = near > 0.66 ? "Near" : near > 0.33 ? "Mid" : "Far";
-    distBarEl.style.width = (near*100) + "%";
-  } else {
-    handDetected = false;
-    handEl.textContent = "Not Detected";
-    handEl.className = "none";
+
+    const depthScale = 1 + (0.68 + (tPos.z + 1) * 0.22 - 1) * formBlend;
+    const twinkle = reduced ? 1 : 0.78 + 0.32 * Math.sin(time * 4.5 + p.i * 1.7);
+    const formedSize = (4.2 + p.w * 3.1) * (0.78 + power * 0.55) * depthScale * twinkle;
+    const finalSize = (3.6 + p.w * 1.9) + (formedSize - 3.6 - p.w * 1.9) * formBlend;
+    const finalAlpha = (0.30 + p.v * 0.35 + ((0.35 + power * 0.55) * (0.45 + p.v * 0.55) * depthScale - (0.30 + p.v * 0.35)) * formBlend) * twinkle;
+
+    p.drawAlpha = Math.min(1, finalAlpha);
+    p.drawSize = finalSize;
+    p.drawZ = tPos.z * rad * formBlend;
+    if (gpuRenderer) continue;
+
+    if (!reduced && Math.hypot(p.x - prevX, p.y - prevY) > 1.3) {
+      strokePolyline([{ x: prevX, y: prevY }, { x: p.x, y: p.y }], info.colors[0], 0.7, p.drawAlpha * 0.28);
+    }
+    const cIdx = p.w > 0.78 ? 1 : 0;
+    if (formBlend < 0.999) {
+      ctx.globalAlpha = p.drawAlpha * (1 - formBlend);
+      ctx.drawImage(sprites.fist[cIdx], p.x - finalSize / 2, p.y - finalSize / 2, finalSize, finalSize);
+    }
+    if (fade < 0.99 && formBlend > 0) {
+      ctx.globalAlpha = p.drawAlpha * (1 - fade) * formBlend;
+      ctx.drawImage(sprites[prevGesture][cIdx], p.x - finalSize / 2, p.y - finalSize / 2, finalSize, finalSize);
+    }
+    ctx.globalAlpha = p.drawAlpha * fade * formBlend;
+    ctx.drawImage(sprites[activeGesture][cIdx], p.x - finalSize / 2, p.y - finalSize / 2, finalSize, finalSize);
   }
 
-  drawParticles();
+  if (gpuRenderer) {
+    try {
+      const gpuCanvas = gpuRenderer.render({
+        particles, formation: formBlend, fade,
+        colors: info.colors, previousColors: STARS[prevGesture].colors,
+        energy: power, speed: smoothMetrics.speed,
+        anchor, radius: rad, gesture: activeGesture,
+        active: formed, still: reduced, dt,
+      });
+      ctx.globalAlpha = 1;
+      ctx.drawImage(gpuCanvas, 0, 0, arenaW, arenaH);
+    } catch {
+      fallbackTo2D();
+    }
+  }
+
+  // Starburst expansion wave on activation
+  if (!reduced && formed && gestureAge < 0.6) {
+    ctx.globalAlpha = Math.exp(-gestureAge * 7) * 0.45 * formBlend;
+    ctx.strokeStyle = info.colors[0];
+    ctx.lineWidth = 1.3;
+    strokeStarPoly(anchor.x, anchor.y, rad * (1 + gestureAge * 1.8), 5, 0.42, gestureAge * 1.4);
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  renderDrill(dt, power, reduced);
 }
 
-init().catch(err => {
-  loadingEl.innerHTML = `<div style="color:#ff5f7a;max-width:600px;text-align:center;line-height:1.8">
-    Initialization failed: ${err.message}<br>
-    Please make sure camera access is allowed, and open this page via http(s) or localhost (file:// cannot access the camera).
-  </div>`;
-  console.error(err);
-});
+syncModeUI();
+syncManualControls();
+initGpu();
+window.starGraphicsReady?.then(() => { if (!gpuRenderer) initGpu(); });
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>
