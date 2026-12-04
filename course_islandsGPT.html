@@ -1,0 +1,2593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pforzheim AI Course Islands — by Prof Luarn</title>
+  <!-- Rounded, friendly geometric fonts for readability and warmth -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js from cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & THEME PALETTE (Soft Pastel & Low-Stimulation Support)
+       ========================================================================== */
+    :root {
+      --bg-top: #1a2138;
+      --bg-mid: #283352;
+      --bg-bottom: #3e4c6d;
+      --card-bg: rgba(252, 251, 255, 0.95);
+      --card-border: rgba(255, 255, 255, 0.65);
+      --header-bg: rgba(24, 31, 52, 0.78);
+      --header-border: rgba(255, 255, 255, 0.16);
+      --text-main: #1f2438;
+      --text-muted: #545d7a;
+      --text-light: #f5f7ff;
+      --text-light-soft: #c5cde6;
+      --accent-primary: #5b6ee1;
+      --accent-primary-hover: #4758c9;
+      --accent-soft: #eef1ff;
+      --accent-success: #2a8a5e;
+      --accent-success-bg: #e7f7ef;
+      --accent-warn: #9c6221;
+      --accent-warn-bg: #fdf4e7;
+      --focus-ring: #ffbe55;
+      --shadow-soft: 0 14px 40px rgba(15, 20, 38, 0.25);
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-heading: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --base-font-size: 16px;
+      --letter-spacing: 0em;
+      --line-height: 1.55;
+      --transition-speed: 0.35s;
+    }
+
+    /* Low-stimulation mode overrides:
+       Flat calm backdrop, muted saturation, larger font spacing, instant transitions */
+    body.low-stim {
+      --bg-top: #2c3342;
+      --bg-mid: #2c3342;
+      --bg-bottom: #2c3342;
+      --card-bg: #f6f7f9;
+      --card-border: #d5dae2;
+      --header-bg: #232834;
+      --header-border: #3d4557;
+      --text-main: #181b22;
+      --text-muted: #464e5e;
+      --text-light: #eef0f4;
+      --text-light-soft: #b8c0cf;
+      --accent-primary: #4b5d82;
+      --accent-primary-hover: #3b4a69;
+      --accent-soft: #e6eaf0;
+      --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.2);
+      --base-font-size: 17px;
+      --letter-spacing: 0.018em;
+      --line-height: 1.68;
+      --transition-speed: 0.05s;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-body);
+      font-size: var(--base-font-size);
+      letter-spacing: var(--letter-spacing);
+      line-height: var(--line-height);
+      color: var(--text-main);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bottom) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.low-stim {
+      background: #2c3342;
+    }
+
+    /* Accessible Focus Styles */
+    :focus-visible {
+      outline: 3px solid var(--focus-ring) !important;
+      outline-offset: 2px !important;
+    }
+
+    /* ==========================================================================
+       2. 3D CANVAS & FLOATING 3D ISLAND LABELS
+       ========================================================================== */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #labels-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .island-label-btn {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      background: rgba(25, 32, 54, 0.85);
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: var(--font-heading);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 6px 18px rgba(10, 14, 28, 0.35);
+      backdrop-filter: blur(8px);
+      transition: background var(--transition-speed), border-color var(--transition-speed), box-shadow var(--transition-speed);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    body.low-stim .island-label-btn {
+      background: #222733;
+      backdrop-filter: none;
+      border-color: #6b768e;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .island-label-btn:hover,
+    .island-label-btn:focus-visible,
+    .island-label-btn.is-active {
+      background: #ffffff;
+      color: #1c2237;
+      border-color: #ffffff;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.28), 0 8px 22px rgba(10, 14, 28, 0.4);
+    }
+
+    .island-badge-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.8);
+    }
+
+    .island-label-btn:hover .island-badge-dot,
+    .island-label-btn:focus-visible .island-badge-dot,
+    .island-label-btn.is-active .island-badge-dot {
+      border-color: rgba(0,0,0,0.25);
+    }
+
+    .island-label-sub {
+      font-weight: 600;
+      opacity: 0.88;
+      font-size: 0.8rem;
+    }
+
+    /* ==========================================================================
+       3. TOP HEADER BAR & CONTROLS
+       ========================================================================== */
+    .top-header {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 11px 18px;
+      background: var(--header-bg);
+      border: 1px solid var(--header-border);
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(14px);
+      color: var(--text-light);
+      box-shadow: 0 8px 28px rgba(10, 14, 28, 0.25);
+    }
+
+    body.low-stim .top-header {
+      backdrop-filter: none;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-family: var(--font-heading);
+      font-size: clamp(1.15rem, 2vw, 1.48rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .brand-author {
+      font-family: var(--font-heading);
+      font-size: clamp(0.86rem, 1.3vw, 0.98rem);
+      font-weight: 600;
+      color: var(--text-light-soft);
+      opacity: 0.88;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text-light);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-family: var(--font-body);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background var(--transition-speed), border-color var(--transition-speed);
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .ctrl-btn[aria-pressed="true"] {
+      background: #e4ecff;
+      color: #1b233a;
+      border-color: #ffffff;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .music-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      padding: 3px 12px 3px 4px;
+    }
+
+    .music-group .ctrl-btn {
+      border: none;
+      padding: 5px 11px;
+    }
+
+    .volume-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.78rem;
+      color: var(--text-light-soft);
+    }
+
+    .volume-slider {
+      width: 68px;
+      accent-color: #9fb2ff;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       4. HOW TO USE HINT & BOTTOM QUICK-NAV BAR
+       ========================================================================== */
+    .how-to-hint {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(24, 31, 52, 0.85);
+      color: var(--text-light);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(10, 14, 28, 0.28);
+      backdrop-filter: blur(10px);
+      max-width: calc(100vw - 32px);
+      transition: opacity var(--transition-speed), transform var(--transition-speed);
+    }
+
+    .how-to-hint.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -8px);
+    }
+
+    .hint-close {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .hint-close:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--header-bg);
+      border: 1px solid var(--header-border);
+      padding: 7px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 28px rgba(10, 14, 28, 0.3);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .dock-pill {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-light);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-family: var(--font-heading);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background var(--transition-speed), color var(--transition-speed);
+    }
+
+    .dock-pill:hover,
+    .dock-pill.active {
+      background: #ffffff;
+      color: #1c2237;
+      border-color: #ffffff;
+    }
+
+    /* ==========================================================================
+       5. ISLAND DETAIL SIDE PANEL (Responsive so it never blocks active island)
+       ========================================================================== */
+    .side-panel {
+      position: fixed;
+      top: 84px;
+      right: 18px;
+      bottom: 74px;
+      width: min(470px, calc(100vw - 36px));
+      z-index: 25;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(calc(100% + 36px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform var(--transition-speed) cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity var(--transition-speed) ease;
+    }
+
+    body.low-stim .side-panel {
+      backdrop-filter: none;
+      transition: none;
+    }
+
+    .side-panel.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .panel-header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    .panel-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .panel-unit-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-family: var(--font-heading);
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    .panel-landmark-tag {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .panel-title {
+      font-family: var(--font-heading);
+      font-size: 1.32rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .panel-close-btn {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--text-main);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background var(--transition-speed);
+    }
+
+    .panel-close-btn:hover {
+      background: rgba(0, 0, 0, 0.13);
+    }
+
+    .panel-body {
+      padding: 18px 22px 26px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-intro {
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.65);
+      border-left: 4px solid var(--accent-primary);
+      padding: 11px 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .section-heading {
+      font-family: var(--font-heading);
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Lessons List */
+    .lessons-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .lesson-card {
+      background: #ffffff;
+      border: 1px solid rgba(31, 36, 56, 0.1);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      box-shadow: 0 2px 6px rgba(15, 20, 38, 0.03);
+    }
+
+    .lesson-title {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--text-main);
+      margin-bottom: 3px;
+    }
+
+    .lesson-desc {
+      font-size: 0.87rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       6. INTERACTIVE ACTIVITIES STYLING (Inside Panels & Skip-3D View)
+       ========================================================================== */
+    .activity-box {
+      background: #f5f7ff;
+      border: 1.5px solid #dbe2ff;
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    body.low-stim .activity-box {
+      background: #eaedf2;
+      border-color: #c5ccd8;
+    }
+
+    .activity-title {
+      font-family: var(--font-heading);
+      font-size: 1.04rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .activity-prompt {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .activity-feedback {
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .activity-feedback.show {
+      display: block;
+    }
+
+    .activity-feedback.good {
+      background: var(--accent-success-bg);
+      color: var(--accent-success);
+      border: 1px solid rgba(42, 138, 94, 0.3);
+    }
+
+    .activity-feedback.info {
+      background: var(--accent-warn-bg);
+      color: var(--accent-warn);
+      border: 1px solid rgba(156, 98, 33, 0.3);
+    }
+
+    /* Shared Activity Buttons & Chips */
+    .act-btn {
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1.5px solid rgba(31, 36, 56, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .act-btn:hover {
+      border-color: var(--accent-primary);
+      background: #fcfdff;
+    }
+
+    .act-btn.selected {
+      background: var(--accent-primary);
+      color: #ffffff;
+      border-color: var(--accent-primary);
+    }
+
+    .act-btn.matched {
+      background: var(--accent-success-bg);
+      color: var(--accent-success);
+      border-color: var(--accent-success);
+      cursor: default;
+    }
+
+    .match-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .match-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .match-col-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .scenario-card {
+      background: #ffffff;
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      border: 1px solid rgba(0,0,0,0.09);
+      margin-bottom: 10px;
+    }
+
+    .scenario-q {
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+
+    .scenario-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Pipeline Ordering Game (Island C) */
+    .pipeline-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pipeline-slot {
+      background: rgba(255,255,255,0.8);
+      border: 1.5px dashed rgba(31, 36, 56, 0.28);
+      border-radius: var(--radius-sm);
+      padding: 9px;
+      min-height: 66px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.8rem;
+    }
+
+    .pipeline-slot-header {
+      font-weight: 800;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* Helper Builder (Island D) */
+    .helper-select {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid rgba(31, 36, 56, 0.22);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+
+    .feature-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .feature-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1.5px solid rgba(31, 36, 56, 0.2);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .feature-chip input {
+      accent-color: var(--accent-primary);
+    }
+
+    /* Reflection Textarea / Inputs (Island E & F) */
+    .reflection-input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid rgba(31, 36, 56, 0.22);
+      font-family: var(--font-body);
+      font-size: 0.86rem;
+      margin-top: 6px;
+      resize: vertical;
+    }
+
+    /* Tool Explorer Flip Cards (Island F) */
+    .tool-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tool-flip-card {
+      background: #ffffff;
+      border: 1.5px solid rgba(31, 36, 56, 0.18);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .tool-flip-card.picked {
+      border-color: var(--accent-primary);
+      background: #eef2ff;
+    }
+
+    .tool-flip-name {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tool-flip-note {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       7. SKIP 3D VIEW (Accessible Full-Screen Text & Interactive Directory)
+       ========================================================================== */
+    .text-view-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--bg-top);
+      color: var(--text-main);
+      overflow-y: auto;
+      padding: 94px 20px 48px;
+      display: none;
+    }
+
+    .text-view-overlay.open {
+      display: block;
+    }
+
+    .text-view-container {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .text-view-intro {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .text-islands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+    }
+
+    .text-island-card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* WebGL Fallback Notice */
+    .webgl-fallback {
+      position: fixed;
+      top: 85px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      background: #fff4e5;
+      color: #663c00;
+      border: 1px solid #ffd599;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    /* ==========================================================================
+       8. RESPONSIVE BREAKPOINTS (Tablet & Mobile Bottom Sheet)
+       ========================================================================== */
+    @media (max-width: 768px) {
+      .top-header {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        padding: 9px 12px;
+      }
+
+      .how-to-hint {
+        top: 108px;
+        font-size: 0.78rem;
+        padding: 6px 12px;
+      }
+
+      /* On mobile/phone, place panel at bottom half so top half shows the 3D island clearly */
+      .side-panel {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: 64px;
+        width: auto;
+        height: 54vh;
+        transform: translateY(calc(100% + 80px));
+      }
+
+      .side-panel.open {
+        transform: translateY(0);
+      }
+
+      .bottom-dock {
+        bottom: 8px;
+        padding: 5px 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation & Comfort Controls -->
+  <header class="top-header" role="banner">
+    <div class="brand-title-wrap">
+      <h1 class="brand-title">Pforzheim AI Course Islands</h1>
+      <span class="brand-author">by Prof Luarn</span>
+    </div>
+
+    <nav class="header-controls" aria-label="Scene and accessibility controls">
+      <button type="button" id="btn-back-overview" class="ctrl-btn" style="display: none;" aria-label="Back to overview of all islands">
+        <span>&#8592;</span> Back to overview
+      </button>
+
+      <!-- Ambient Web Audio Music Controls (OFF by default) -->
+      <div class="music-group" role="group" aria-label="Background music controls">
+        <button type="button" id="btn-music-toggle" class="ctrl-btn" aria-pressed="false" aria-label="Toggle gentle background music">
+          <span id="music-icon" aria-hidden="true">&#9835;</span>
+          <span id="music-label">Music: Off</span>
+        </button>
+        <label class="volume-wrap" for="music-volume">
+          <span>Vol</span>
+          <input type="range" id="music-volume" class="volume-slider" min="0" max="100" value="35" aria-label="Music volume" />
+        </label>
+      </div>
+
+      <!-- Low-Stimulation Mode Toggle -->
+      <button type="button" id="btn-low-stim" class="ctrl-btn" aria-pressed="false">
+        <span aria-hidden="true">&#9790;</span>
+        <span>Low-stimulation mode</span>
+      </button>
+
+      <!-- Accessible Skip 3D View Toggle -->
+      <button type="button" id="btn-skip-3d" class="ctrl-btn" aria-pressed="false">
+        <span aria-hidden="true">&#9776;</span>
+        <span id="skip-3d-label">Skip 3D view</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- First-load "How to use" Hint -->
+  <div id="how-to-hint" class="how-to-hint" role="status" aria-live="polite">
+    <span>Drag to rotate, scroll to zoom, click an island to explore.</span>
+    <button type="button" id="btn-close-hint" class="hint-close" aria-label="Dismiss hint">Got it</button>
+  </div>
+
+  <!-- Friendly Fallback Banner if WebGL is unavailable -->
+  <div id="webgl-fallback-msg" class="webgl-fallback" role="alert">
+    3D WebGL view is unavailable on this browser or device. Showing the full accessible Course Island directory below.
+  </div>
+
+  <!-- 3D WebGL Viewport -->
+  <main id="canvas-container" aria-label="Interactive 3D map of 6 AI Course Islands"></main>
+
+  <!-- Keyboard-Accessible Floating Island Labels (Tab to focus, Enter to open) -->
+  <div id="labels-container" role="region" aria-label="Course Islands 3D Map Pins"></div>
+
+  <!-- Bottom Quick-Select Bar -->
+  <div class="bottom-dock" role="navigation" aria-label="Quick island selector">
+    <button type="button" class="dock-pill active" id="dock-overview" data-island="overview">Overview</button>
+    <!-- Populated dynamically with Islands A-F -->
+  </div>
+
+  <!-- Side Content Panel for Selected Island -->
+  <aside id="island-panel" class="side-panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" aria-hidden="true">
+    <div class="panel-header">
+      <div>
+        <div class="panel-badge-row">
+          <span id="panel-unit-tag" class="panel-unit-tag">Island A &bull; Unit 1</span>
+          <span id="panel-landmark-tag" class="panel-landmark-tag">Landmark: Camera Tower</span>
+        </div>
+        <h2 id="panel-title" class="panel-title">Getting Started with Perceptual AI</h2>
+      </div>
+      <button type="button" id="btn-panel-close" class="panel-close-btn" aria-label="Close panel and return to overview">
+        &#8592; Overview (Esc)
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <p id="panel-intro" class="panel-intro"></p>
+
+      <section aria-labelledby="lessons-heading">
+        <h3 id="lessons-heading" class="section-heading">&#128218; Unit Lessons</h3>
+        <ul id="panel-lessons" class="lessons-list"></ul>
+      </section>
+
+      <section aria-labelledby="activity-heading">
+        <h3 id="activity-heading" class="section-heading">&#10024; Mini Interactive Activity</h3>
+        <div id="panel-activity" class="activity-box"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Accessible Text-Only Directory ("Skip 3D view") -->
+  <section id="text-view-overlay" class="text-view-overlay" aria-label="Text-only list of all Course Islands">
+    <div class="text-view-container">
+      <div class="text-view-intro">
+        <div>
+          <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">All Course Islands (Text Overview)</h2>
+          <p style="color: var(--text-muted); font-size: 0.92rem;">
+            Browse all six units, lesson descriptions, and interactive activities in a clean, structured layout.
+          </p>
+        </div>
+        <button type="button" id="btn-return-3d" class="act-btn selected" style="padding: 9px 16px;">
+          Return to 3D Islands View
+        </button>
+      </div>
+      <div id="text-islands-grid" class="text-islands-grid"></div>
+    </div>
+  </section>
+
+  <script>
+    /* ==========================================================================
+       COURSE ISLAND DATA (Easily customizable dictionary for Prof Luarn)
+       - To edit island names, colors, intros, or lessons, modify ISLANDS_DATA below.
+       ========================================================================== */
+    const ISLANDS_DATA = [
+      {
+        id: 'A',
+        label: 'Island A',
+        unit: 'Unit 1',
+        title: 'Getting Started with Perceptual AI',
+        color: '#ffb5c2',       // Soft Pastel Coral Pink
+        baseColor: '#e895a5',
+        lowStimColor: '#c9a9b0',
+        landmarkName: 'Tiny Camera Tower',
+        angle: -Math.PI * 0.72,
+        radius: 14.5,
+        yOffset: 0.6,
+        intro: 'Welcome to the course! On this starting island, you will publish your own personal course page and discover how computers perceive the world through images and video. No heavy coding background is required—we start hands-on with approachable visual tools.',
+        lessons: [
+          {
+            title: '1.1 Build your own personal web page and course introduction',
+            desc: 'Set up your personal portfolio page to showcase the AI projects you build throughout the semester.'
+          },
+          {
+            title: '1.2 Introduction to Google MediaPipe Tasks (perceptual AI)',
+            desc: 'Explore ready-to-use perceptual AI building blocks that help apps see, listen, and interpret sensor inputs.'
+          },
+          {
+            title: '1.3 Train your own recognition model with Teachable Machine',
+            desc: 'Collect sample photos or sounds in your browser to train a custom classification model in minutes.'
+          },
+          {
+            title: '1.4 Image object recognition with Google Antigravity',
+            desc: 'Build and test a web workflow that detects and labels everyday objects inside static photographs.'
+          },
+          {
+            title: '1.5 Video object recognition with Google Antigravity',
+            desc: 'Extend object detection to moving video streams so your project can track items frame by frame.'
+          }
+        ],
+        activityType: 'match',
+        activityTitle: 'Match the Tool to the Task',
+        activityPrompt: 'Click a tool on the left, then click the matching project goal on the right.'
+      },
+      {
+        id: 'B',
+        label: 'Island B',
+        unit: 'Unit 2',
+        title: 'MediaPipe Vision Tasks',
+        color: '#ffdfa0',       // Soft Pastel Honey Peach
+        baseColor: '#e0bc79',
+        lowStimColor: '#c7bc9f',
+        landmarkName: 'Face-Shaped Hill',
+        angle: -Math.PI * 0.38,
+        radius: 15.2,
+        yOffset: -0.4,
+        intro: 'Dive deeper into computer vision with Google MediaPipe. Here you will experiment with specialized detectors that locate faces, map body posture, read hand gestures, and separate people from their backgrounds in real time.',
+        lessons: [
+          {
+            title: '2.1 MediaPipe Face Landmark Detection',
+            desc: 'Map detailed 3D facial points on photos to understand expressions, head tilt, and eye position.'
+          },
+          {
+            title: '2.2 MediaPipe Video Face Landmark Detection',
+            desc: 'Track facial landmarks smoothly across live webcam or video feeds in real time.'
+          },
+          {
+            title: '2.3 MediaPipe Pose Landmark Detection',
+            desc: 'Detect full-body key joints to analyze human posture, movement, or fitness exercises.'
+          },
+          {
+            title: '2.4 MediaPipe Gesture Recognition',
+            desc: 'Recognize hand signs like thumbs-up or open palm so users can control interfaces touch-free.'
+          },
+          {
+            title: '2.5 MediaPipe Image Segmentation',
+            desc: 'Separate people or foreground subjects from the background for virtual backdrops and visual effects.'
+          },
+          {
+            title: '2.6 MediaPipe Face Detection',
+            desc: 'Quickly locate one or more faces with bounding boxes before running deeper analysis.'
+          }
+        ],
+        activityType: 'scenarios',
+        activityTitle: 'Which Task Would You Use?',
+        activityPrompt: 'Pick the best MediaPipe Vision task for each real-world student project scenario.'
+      },
+      {
+        id: 'C',
+        label: 'Island C',
+        unit: 'Unit 3',
+        title: 'Real-Time Models and Creative AI',
+        color: '#a8e6cf',       // Soft Pastel Mint Green
+        baseColor: '#82c7ad',
+        lowStimColor: '#9fbdb2',
+        landmarkName: 'Painter Palette Arch',
+        angle: -Math.PI * 0.04,
+        radius: 14.5,
+        yOffset: 0.7,
+        intro: 'Combine fast real-time vision with generative and creative AI! On Island C, you will classify live camera objects, remix art styles, connect your first conversational app with a Gemini API key, and design interactive 3D worlds.',
+        lessons: [
+          {
+            title: '3.1 Teachable Machine Real-Time Object Classifier',
+            desc: 'Connect your custom-trained model to a live webcam feed for instant object recognition.'
+          },
+          {
+            title: '3.2 YOLO',
+            desc: 'Discover how "You Only Look Once" detects and outlines multiple objects simultaneously at high speed.'
+          },
+          {
+            title: '3.3 Neural Style Transfer',
+            desc: 'Blend the artistic brushwork of a famous painting onto your own photos using neural networks.'
+          },
+          {
+            title: '3.4 Simple Chat App Built with a Gemini API Key',
+            desc: 'Create a clean web chat interface that sends prompts to Gemini and displays helpful replies.'
+          },
+          {
+            title: '3.5 Island Builder',
+            desc: 'Design and customize an interactive 3D island experience right in the browser using AI assistance.'
+          }
+        ],
+        activityType: 'pipeline',
+        activityTitle: 'Put the AI Pipeline Steps in Order',
+        activityPrompt: 'Click the three cards below in order from Step 1 (Input) to Step 2 (Model) to Step 3 (Output).'
+      },
+      {
+        id: 'D',
+        label: 'Island D',
+        unit: 'Unit 4',
+        title: 'Gemini and Multimodal Workflows',
+        color: '#a2d8ff',       // Soft Pastel Sky Blue
+        baseColor: '#7cb5e0',
+        lowStimColor: '#9ab4c7',
+        landmarkName: 'Glowing Crystal Spire',
+        angle: Math.PI * 0.30,
+        radius: 15.0,
+        yOffset: -0.5,
+        intro: 'Modern AI works across text, images, documents, and code together. In Unit 4, you will test local vision models with Ollama and master the Gemini ecosystem—organizing knowledge in Notebooks, co-writing in Canvas, and building reusable Skills.',
+        lessons: [
+          {
+            title: '4.1 Use a multimodal model to let Ollama recognize images',
+            desc: 'Run a local multimodal model on your computer to inspect and describe image contents.'
+          },
+          {
+            title: '4.2 Gemini',
+            desc: 'Work with Google Gemini across text, images, and files for everyday problem-solving and ideation.'
+          },
+          {
+            title: '4.3 Gemini Notebook',
+            desc: 'Gather course readings and notes in a grounded workspace to ask questions and synthesize insights.'
+          },
+          {
+            title: '4.4 Gemini Canvas',
+            desc: 'Collaborate side-by-side with Gemini to draft, revise, and preview documents or interactive code.'
+          },
+          {
+            title: '4.5 Gemini Skills-1',
+            desc: 'Learn the foundations of creating custom, repeatable AI instructions tailored to a specific workflow.'
+          },
+          {
+            title: '4.6 Gemini Skills-2',
+            desc: 'Refine your custom skills with structured inputs, examples, and consistent output formats.'
+          },
+          {
+            title: '4.7 Gemini Skills-3',
+            desc: 'Combine multiple Gemini skills into a cohesive study or business assistant workflow.'
+          }
+        ],
+        activityType: 'helper',
+        activityTitle: 'Design Your Own Gemini Helper',
+        activityPrompt: 'Pick a student goal and tick the Gemini features you would combine to build your helper.'
+      },
+      {
+        id: 'E',
+        label: 'Island E',
+        unit: 'Unit 5',
+        title: 'AI Agents',
+        color: '#cbb8ff',       // Soft Pastel Lavender
+        baseColor: '#a692e0',
+        lowStimColor: '#afa7c7',
+        landmarkName: 'Cute Robot Hut',
+        angle: Math.PI * 0.64,
+        radius: 14.5,
+        yOffset: 0.5,
+        intro: 'Step from simple chat replies to autonomous workflows. On Island E, you will connect visual automation pipelines in n8n and explore how modern AI agents use skills, plugins, and multi-agent teamwork to carry out multi-step tasks.',
+        lessons: [
+          {
+            title: '5.1 n8n',
+            desc: 'Build node-based workflow automations that connect AI models with apps, webhooks, and data sources.'
+          },
+          {
+            title: '5.2 ChatGPT multi-agent',
+            desc: 'Coordinate multiple specialized AI roles that collaborate to research, critique, and solve a problem.'
+          },
+          {
+            title: '5.3 ChatGPT Skills',
+            desc: 'Configure reusable task capabilities and structured routines inside ChatGPT.'
+          },
+          {
+            title: '5.4 ChatGPT Plugins - canva',
+            desc: 'Connect conversational prompts with visual design templates to generate slides and graphics.'
+          },
+          {
+            title: '5.5 ChatGPT Sites',
+            desc: 'Explore how conversational workflows can draft, structure, and publish web layouts.'
+          },
+          {
+            title: '5.6 Claude Skills',
+            desc: 'Set up modular instructions and project knowledge for repeatable tasks in Claude.'
+          },
+          {
+            title: '5.7 OpenClaw',
+            desc: 'Explore OpenClaw in class as an open agent tool for automated task execution.'
+          },
+          {
+            title: '5.8 Hermes Agent',
+            desc: 'Explore Hermes Agent in class and see how agent frameworks plan and carry out multi-step goals.'
+          }
+        ],
+        activityType: 'agentSort',
+        activityTitle: 'Agent or Chatbot?',
+        activityPrompt: 'Sort each card into either a Standard Chatbot or an AI Agent, then share a task you would delegate.'
+      },
+      {
+        id: 'F',
+        label: 'Island F',
+        unit: 'Unit 6',
+        title: 'The Next Wave of AI Tools',
+        color: '#ffc6a8',       // Soft Pastel Apricot Sunrise
+        baseColor: '#dfa384',
+        lowStimColor: '#c4afa3',
+        landmarkName: 'Star Observatory Dome',
+        angle: Math.PI * 0.96,
+        radius: 15.2,
+        yOffset: -0.3,
+        intro: 'The AI landscape evolves every month. On our final island, we survey emerging tools and interfaces together in class, developing a thoughtful mindset for evaluating new platforms across business, design, and engineering.',
+        lessons: [
+          {
+            title: '6.1 Meta Muse',
+            desc: 'Explore Meta Muse in class and discuss how emerging creative AI tools fit into modern workflows.'
+          },
+          {
+            title: '6.2 Manus Cue!',
+            desc: 'Explore Manus Cue! in class as part of our hands-on look at next-generation AI assistants.'
+          },
+          {
+            title: '6.3 Hark Pro',
+            desc: 'Explore Hark Pro in class and test how new AI interfaces handle interactive tasks.'
+          },
+          {
+            title: '6.4 OpenAI Dots',
+            desc: 'Explore OpenAI Dots in class and compare its workflow approach with familiar AI tools.'
+          },
+          {
+            title: '6.5 Grok Bot',
+            desc: 'Explore Grok Bot in class and observe how different conversational models approach questions.'
+          },
+          {
+            title: '6.6 Claude Duet',
+            desc: 'Explore Claude Duet in class and experiment with collaborative human-AI interaction patterns.'
+          }
+        ],
+        activityType: 'explorer',
+        activityTitle: 'Tool Explorer Card Flip',
+        activityPrompt: 'Pick any two emerging tools to compare in class, then write one sentence on what you would try first.'
+      }
+    ];
+
+    /* ==========================================================================
+       APPLICATION STATE & SESSION SETTINGS
+       ========================================================================== */
+    const state = {
+      activeIslandId: null,
+      hoveredIslandId: null,
+      focusedIslandId: null,
+      lowStim: false,
+      skip3D: false,
+      musicOn: false,
+      musicVolume: 0.35,
+      webglSupported: true
+    };
+
+    // Load saved session preferences or OS prefers-reduced-motion
+    function initPreferences() {
+      const savedLowStim = sessionStorage.getItem('pf_low_stim');
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      state.lowStim = savedLowStim !== null ? savedLowStim === 'true' : prefersReduced;
+
+      const savedVol = sessionStorage.getItem('pf_music_vol');
+      if (savedVol !== null) {
+        state.musicVolume = parseFloat(savedVol);
+        document.getElementById('music-volume').value = Math.round(state.musicVolume * 100);
+      }
+
+      // Note: Music always starts OFF on page load to respect browser autoplay rules & comfort,
+      // while remembering volume and session toggle behavior.
+      applyLowStimUI();
+    }
+
+    /* ==========================================================================
+       WEB AUDIO API: GENTLE PENTATONIC AMBIENT PAD GENERATOR
+       - Pure browser synthesis, no external audio files needed.
+       - To customize notes, edit PENTATONIC_FREQS below.
+       ========================================================================== */
+    const PENTATONIC_FREQS = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]; // C4, D4, E4, G4, A4, C5
+    let audioCtx = null;
+    let masterGain = null;
+    let musicInterval = null;
+
+    function startAmbientMusic() {
+      if (state.lowStim) return; // Disabled in low-stimulation mode
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.setValueAtTime(state.musicVolume * 0.25, audioCtx.currentTime);
+          masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        state.musicOn = true;
+        sessionStorage.setItem('pf_music_on', 'true');
+        updateMusicUI();
+
+        playGentleChord();
+        if (musicInterval) clearInterval(musicInterval);
+        musicInterval = setInterval(() => {
+          if (state.musicOn && !state.lowStim) {
+            playGentleChord();
+          }
+        }, 4200);
+      } catch (e) {
+        console.warn('Web Audio API could not start:', e);
+      }
+    }
+
+    function playGentleChord() {
+      if (!audioCtx || !masterGain) return;
+      const now = audioCtx.currentTime;
+      // Pick two harmonious pentatonic notes
+      const f1 = PENTATONIC_FREQS[Math.floor(Math.random() * 4)];
+      const f2 = PENTATONIC_FREQS[2 + Math.floor(Math.random() * 4)];
+
+      [f1, f2].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const noteGain = audioCtx.createGain();
+
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        // Soft attack and long gentle release (no sharp clicks)
+        noteGain.gain.setValueAtTime(0.0001, now);
+        noteGain.gain.linearRampToValueAtTime(idx === 0 ? 0.28 : 0.14, now + 1.4);
+        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+
+        osc.connect(noteGain);
+        noteGain.connect(masterGain);
+
+        osc.start(now);
+        osc.stop(now + 4.9);
+      });
+    }
+
+    function stopAmbientMusic() {
+      state.musicOn = false;
+      sessionStorage.setItem('pf_music_on', 'false');
+      if (musicInterval) {
+        clearInterval(musicInterval);
+        musicInterval = null;
+      }
+      updateMusicUI();
+    }
+
+    function setMusicVolume(val0to1) {
+      state.musicVolume = val0to1;
+      sessionStorage.setItem('pf_music_vol', String(val0to1));
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(val0to1 * 0.25, audioCtx.currentTime, 0.1);
+      }
+    }
+
+    function updateMusicUI() {
+      const btn = document.getElementById('btn-music-toggle');
+      const label = document.getElementById('music-label');
+      const volSlider = document.getElementById('music-volume');
+
+      btn.setAttribute('aria-pressed', state.musicOn ? 'true' : 'false');
+      label.textContent = state.musicOn ? 'Music: On' : 'Music: Off';
+      btn.disabled = state.lowStim;
+      volSlider.disabled = state.lowStim;
+    }
+
+    /* ==========================================================================
+       3D SCENE SETUP (Three.js Planet-like Floating Islands & Cute Landmarks)
+       ========================================================================== */
+    let scene, camera, renderer;
+    let islandGroups = [];
+    let islandHitMeshes = [];
+    let cloudGroup, starPoints;
+    const clock = new THREE.Clock();
+
+    // Custom smooth damped orbit & fly-to camera controller
+    const camCtrl = {
+      // Current interpolated spherical coordinates around lookAt target
+      theta: 0.0,
+      phi: 1.02,
+      distance: 33,
+      target: new THREE.Vector3(0, 0, 0),
+      // Desired target values (damped towards in animation loop)
+      goalTheta: 0.0,
+      goalPhi: 1.02,
+      goalDistance: 33,
+      goalTarget: new THREE.Vector3(0, 0, 0),
+      // Interaction state
+      isDragging: false,
+      pointerDownPos: { x: 0, y: 0 },
+      prevPointerPos: { x: 0, y: 0 },
+      pinchStartDist: 0,
+      minDistance: 10,
+      maxDistance: 46,
+      minPhi: 0.42,
+      maxPhi: 1.44
+    };
+
+    function initThreeScene() {
+      const container = document.getElementById('canvas-container');
+
+      // Check WebGL availability gracefully
+      try {
+        const testCanvas = document.createElement('canvas');
+        const gl = testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl');
+        if (!gl) throw new Error('WebGL unavailable');
+      } catch (err) {
+        state.webglSupported = false;
+        document.getElementById('webgl-fallback-msg').style.display = 'block';
+        toggleSkip3D(true);
+        return;
+      }
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 200);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // Cap pixel ratio for smooth performance
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      // Gentle pastel lighting
+      const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x3b486b, 0.92);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff2e2, 0.65);
+      dirLight.position.set(18, 28, 16);
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0xc2d6ff, 0.3);
+      fillLight.position.set(-18, -10, -14);
+      scene.add(fillLight);
+
+      // Build background stars/clouds and the 6 course islands
+      buildAmbientBackdrop();
+      buildAllIslands();
+      setupSceneInteraction(renderer.domElement);
+
+      window.addEventListener('resize', onWindowResize);
+      animateScene();
+    }
+
+    function buildAmbientBackdrop() {
+      // Faint, slow-drifting stars
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 140;
+      const positions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const r = 48 + Math.random() * 35;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI * 0.75;
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.cos(phi) - 8;
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.48,
+        transparent: true,
+        opacity: 0.65
+      });
+      starPoints = new THREE.Points(starGeo, starMat);
+      scene.add(starPoints);
+
+      // Soft low-poly floating cloud clusters
+      cloudGroup = new THREE.Group();
+      const cloudMat = new THREE.MeshLambertMaterial({
+        color: 0xe9effd,
+        transparent: true,
+        opacity: 0.22,
+        flatShading: true
+      });
+
+      for (let i = 0; i < 8; i++) {
+        const singleCloud = new THREE.Group();
+        const puffGeo = new THREE.IcosahedronGeometry(1.4, 1);
+        const p1 = new THREE.Mesh(puffGeo, cloudMat);
+        const p2 = new THREE.Mesh(puffGeo, cloudMat);
+        p2.position.set(1.2, -0.2, 0.3);
+        p2.scale.setScalar(0.75);
+        const p3 = new THREE.Mesh(puffGeo, cloudMat);
+        p3.position.set(-1.1, -0.25, -0.2);
+        p3.scale.setScalar(0.7);
+        singleCloud.add(p1, p2, p3);
+
+        const angle = (i / 8) * Math.PI * 2;
+        const dist = 25 + (i % 2) * 6;
+        singleCloud.position.set(Math.cos(angle) * dist, -4 + (i % 3) * 3.5, Math.sin(angle) * dist);
+        cloudGroup.add(singleCloud);
+      }
+      scene.add(cloudGroup);
+
+      updateBackdropForLowStim();
+    }
+
+    function buildAllIslands() {
+      ISLANDS_DATA.forEach((data, index) => {
+        const group = new THREE.Group();
+        const x = Math.cos(data.angle) * data.radius;
+        const z = Math.sin(data.angle) * data.radius;
+        const y = data.yOffset;
+
+        group.position.set(x, y, z);
+        group.userData = { id: data.id, index, basePos: new THREE.Vector3(x, y, z), data };
+
+        // 1. Rounded planet-like top turf
+        const topGeo = new THREE.SphereGeometry(2.55, 20, 16);
+        topGeo.scale(1.15, 0.62, 1.15);
+        const topMat = new THREE.MeshLambertMaterial({
+          color: state.lowStim ? data.lowStimColor : data.color,
+          flatShading: true
+        });
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.y = 0.2;
+        group.add(topMesh);
+
+        // 2. Rounded rocky bottom base
+        const bottomGeo = new THREE.ConeGeometry(2.6, 2.5, 14);
+        bottomGeo.rotateX(Math.PI);
+        const bottomMat = new THREE.MeshLambertMaterial({
+          color: 0xd8c8b8,
+          flatShading: true
+        });
+        const bottomMesh = new THREE.Mesh(bottomGeo, bottomMat);
+        bottomMesh.position.y = -1.05;
+        group.add(bottomMesh);
+
+        // 3. Soft hover/focus halo ring around the island
+        const haloGeo = new THREE.RingGeometry(2.95, 3.35, 32);
+        haloGeo.rotateX(-Math.PI / 2);
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.0
+        });
+        const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+        haloMesh.position.y = 0.05;
+        group.add(haloMesh);
+
+        // 4. Add cute geometric landmark specific to the island's theme
+        const landmark = buildLandmarkMesh(data.id);
+        landmark.position.y = 1.45;
+        group.add(landmark);
+
+        // 5. Little decorative trees/bushes for charm
+        addLittleTrees(group);
+
+        // 6. Invisible bounding sphere for reliable clicking/tapping
+        const hitGeo = new THREE.SphereGeometry(3.4, 12, 12);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.userData = { islandId: data.id };
+        group.add(hitMesh);
+        islandHitMeshes.push(hitMesh);
+
+        group.userData.topMesh = topMesh;
+        group.userData.haloMesh = haloMesh;
+        group.userData.landmark = landmark;
+
+        scene.add(group);
+        islandGroups.push(group);
+      });
+    }
+
+    function addLittleTrees(group) {
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x9c7a63, flatShading: true });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x88c999, flatShading: true });
+
+      const positions = [
+        { x: -1.65, z: 0.9, s: 0.85 },
+        { x: 1.75, z: -0.7, s: 0.7 }
+      ];
+      positions.forEach(p => {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.45, 7), trunkMat);
+        trunk.position.y = 0.22;
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), leafMat);
+        crown.position.y = 0.62;
+        tree.add(trunk, crown);
+        tree.position.set(p.x, 1.05, p.z);
+        tree.scale.setScalar(p.s);
+        group.add(tree);
+      });
+    }
+
+    // Distinct low-poly geometric landmarks for Islands A-F
+    function buildLandmarkMesh(id) {
+      const lm = new THREE.Group();
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xfafcff, flatShading: true });
+      const darkMat = new THREE.MeshLambertMaterial({ color: 0x2d3548, flatShading: true });
+      const accentMat = new THREE.MeshLambertMaterial({ color: 0x6b7cff, flatShading: true });
+      const warmMat = new THREE.MeshLambertMaterial({ color: 0xff8a75, flatShading: true });
+      const goldMat = new THREE.MeshLambertMaterial({ color: 0xffcf66, flatShading: true });
+
+      if (id === 'A') {
+        // Island A: Tiny Camera Tower (Perceptual AI)
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1.1, 10), whiteMat);
+        tower.position.y = 0.55;
+        const camBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.82, 0.8), accentMat);
+        camBody.position.y = 1.35;
+        const lensRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 14), whiteMat);
+        lensRim.rotation.x = Math.PI / 2;
+        lensRim.position.set(0, 1.35, 0.45);
+        const lensGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.38, 14), darkMat);
+        lensGlass.rotation.x = Math.PI / 2;
+        lensGlass.position.set(0, 1.35, 0.47);
+        const flash = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.2), goldMat);
+        flash.position.set(0.35, 1.82, 0.2);
+        lm.add(tower, camBody, lensRim, lensGlass, flash);
+      } else if (id === 'B') {
+        // Island B: Cute Face-Shaped Hill & Landmark Nodes (MediaPipe Vision)
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 12), whiteMat);
+        head.position.y = 0.85;
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), darkMat);
+        eyeL.position.set(-0.36, 1.0, 0.92);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.36;
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.35, 8), warmMat);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, 0.82, 1.06);
+        // Cute landmark tracking dots around face
+        [[-0.65, 1.35, 0.7], [0.65, 1.35, 0.7], [0, 1.65, 0.55], [-0.45, 0.48, 0.88], [0.45, 0.48, 0.88]].forEach(pt => {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), accentMat);
+          dot.position.set(pt[0], pt[1], pt[2]);
+          lm.add(dot);
+        });
+        lm.add(head, eyeL, eyeR, nose);
+      } else if (id === 'C') {
+        // Island C: Creative Torus Arch & Floating Color Orbs (Real-Time & Creative AI)
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.24, 10, 24, Math.PI), warmMat);
+        arch.position.y = 0.5;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), goldMat);
+        star.position.set(0, 0.95, 0);
+        const orb1 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), accentMat);
+        orb1.position.set(-0.65, 1.5, 0.25);
+        const orb2 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), whiteMat);
+        orb2.position.set(0.65, 1.45, -0.2);
+        lm.add(arch, star, orb1, orb2);
+      } else if (id === 'D') {
+        // Island D: Multimodal Gemini Crystal Spire with Orbiting Gems
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 0.35, 8), whiteMat);
+        base.position.y = 0.18;
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), accentMat);
+        crystal.scale.set(0.75, 1.35, 0.75);
+        crystal.position.y = 1.25;
+        const gem1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), goldMat);
+        gem1.position.set(0.95, 1.3, 0.3);
+        const gem2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), warmMat);
+        gem2.position.set(-0.9, 1.1, -0.3);
+        lm.add(base, crystal, gem1, gem2);
+      } else if (id === 'E') {
+        // Island E: Cute Robot Hut with Antenna (AI Agents)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 1.15), whiteMat);
+        body.position.y = 0.58;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.12), darkMat);
+        visor.position.set(0, 0.72, 0.56);
+        const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), goldMat);
+        eye1.position.set(-0.24, 0.72, 0.62);
+        const eye2 = eye1.clone();
+        eye2.position.x = 0.24;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 8), darkMat);
+        stem.position.y = 1.4;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), warmMat);
+        bulb.position.y = 1.72;
+        lm.add(body, visor, eye1, eye2, stem, bulb);
+      } else if (id === 'F') {
+        // Island F: Next-Wave Star Observatory Dome & Telescope
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.65, 14), whiteMat);
+        base.position.y = 0.32;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 12, 0, Math.PI * 2, 0, Math.PI / 2), accentMat);
+        dome.position.y = 0.64;
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.0, 10), goldMat);
+        scope.rotation.x = Math.PI / 4;
+        scope.position.set(0, 1.25, 0.55);
+        lm.add(base, dome, scope);
+      }
+
+      return lm;
+    }
+
+    /* ==========================================================================
+       CAMERA ORBIT, ZOOM, RAYCASTING & FLY-TO INTERACTION
+       ========================================================================== */
+    function setupSceneInteraction(domElem) {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const activeTouches = new Map();
+
+      function getNormalizedPointer(clientX, clientY) {
+        const rect = domElem.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      domElem.addEventListener('pointerdown', (e) => {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size === 1) {
+          camCtrl.isDragging = true;
+          camCtrl.pointerDownPos = { x: e.clientX, y: e.clientY };
+          camCtrl.prevPointerPos = { x: e.clientX, y: e.clientY };
+        } else if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          camCtrl.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (activeTouches.has(e.pointerId)) {
+          activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Pinch-zoom with two fingers on touch devices
+        if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (camCtrl.pinchStartDist > 0) {
+            const delta = (camCtrl.pinchStartDist - dist) * 0.06;
+            camCtrl.goalDistance = THREE.MathUtils.clamp(
+              camCtrl.goalDistance + delta,
+              camCtrl.minDistance,
+              camCtrl.maxDistance
+            );
+          }
+          camCtrl.pinchStartDist = dist;
+          return;
+        }
+
+        // Single pointer drag rotation
+        if (camCtrl.isDragging && activeTouches.size <= 1) {
+          const dx = e.clientX - camCtrl.prevPointerPos.x;
+          const dy = e.clientY - camCtrl.prevPointerPos.y;
+          camCtrl.prevPointerPos = { x: e.clientX, y: e.clientY };
+
+          camCtrl.goalTheta -= dx * 0.0065;
+          camCtrl.goalPhi = THREE.MathUtils.clamp(
+            camCtrl.goalPhi - dy * 0.0055,
+            camCtrl.minPhi,
+            camCtrl.maxPhi
+          );
+          return;
+        }
+
+        // Hover check when not dragging
+        if (!camCtrl.isDragging && e.target === domElem) {
+          getNormalizedPointer(e.clientX, e.clientY);
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(islandHitMeshes, false);
+          if (hits.length > 0) {
+            state.hoveredIslandId = hits[0].object.userData.islandId;
+            domElem.style.cursor = 'pointer';
+          } else {
+            state.hoveredIslandId = null;
+            domElem.style.cursor = 'grab';
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        activeTouches.delete(e.pointerId);
+        if (!camCtrl.isDragging) return;
+        camCtrl.isDragging = false;
+
+        // Detect clean click/tap (minimal drag distance)
+        const moveDist = Math.hypot(
+          e.clientX - camCtrl.pointerDownPos.x,
+          e.clientY - camCtrl.pointerDownPos.y
+        );
+        if (moveDist < 7 && e.target === domElem) {
+          getNormalizedPointer(e.clientX, e.clientY);
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(islandHitMeshes, false);
+          if (hits.length > 0) {
+            const clickedId = hits[0].object.userData.islandId;
+            selectIsland(clickedId);
+          }
+        }
+      });
+
+      // Mouse wheel zoom with clamped boundaries
+      domElem.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const zoomStep = e.deltaY * 0.018;
+        camCtrl.goalDistance = THREE.MathUtils.clamp(
+          camCtrl.goalDistance + zoomStep,
+          camCtrl.minDistance,
+          camCtrl.maxDistance
+        );
+      }, { passive: false });
+    }
+
+    // Fly camera smoothly to a specific island (offset so side panel never covers the island)
+    function selectIsland(islandId) {
+      const group = islandGroups.find(g => g.userData.id === islandId);
+      if (!group) return;
+
+      state.activeIslandId = islandId;
+      dismissHint();
+
+      const pos = group.position.clone();
+      const isMobile = window.innerWidth <= 768;
+
+      // Face the island from outside the constellation ring
+      const islandAngle = Math.atan2(pos.x, pos.z);
+      camCtrl.goalTheta = islandAngle + (isMobile ? 0 : 0.25);
+      camCtrl.goalPhi = isMobile ? 1.05 : 1.08;
+      camCtrl.goalDistance = isMobile ? 15.5 : 13.5;
+
+      // Offset camera target slightly to the right on desktop, or downward on mobile,
+      // so the island sits prominently in the open viewport area next to the panel.
+      if (isMobile) {
+        camCtrl.goalTarget.set(pos.x, pos.y - 1.8, pos.z);
+      } else {
+        const rightVec = new THREE.Vector3(Math.cos(islandAngle), 0, -Math.sin(islandAngle));
+        camCtrl.goalTarget.copy(pos).addScaledVector(rightVec, 2.8);
+      }
+
+      if (state.lowStim) {
+        // Instant camera snap when Low-Stimulation mode is ON
+        camCtrl.theta = camCtrl.goalTheta;
+        camCtrl.phi = camCtrl.goalPhi;
+        camCtrl.distance = camCtrl.goalDistance;
+        camCtrl.target.copy(camCtrl.goalTarget);
+      }
+
+      renderIslandPanel(islandId);
+      updateActiveNavigationUI();
+    }
+
+    function returnToOverview() {
+      state.activeIslandId = null;
+      camCtrl.goalTarget.set(0, 0, 0);
+      camCtrl.goalDistance = 33;
+      camCtrl.goalPhi = 1.02;
+
+      if (state.lowStim) {
+        camCtrl.phi = camCtrl.goalPhi;
+        camCtrl.distance = camCtrl.goalDistance;
+        camCtrl.target.copy(camCtrl.goalTarget);
+      }
+
+      const panel = document.getElementById('island-panel');
+      panel.classList.remove('open');
+      panel.setAttribute('aria-hidden', 'true');
+      updateActiveNavigationUI();
+    }
+
+    /* ==========================================================================
+       ANIMATION LOOP & 2D FLOATING LABEL PROJECTION
+       ========================================================================== */
+    function animateScene() {
+      if (!state.webglSupported) return;
+      requestAnimationFrame(animateScene);
+
+      const elapsed = clock.getElapsedTime();
+      const damping = state.lowStim ? 1.0 : 0.075;
+
+      // Smoothly interpolate camera spherical coordinates & target
+      camCtrl.theta += (camCtrl.goalTheta - camCtrl.theta) * damping;
+      camCtrl.phi += (camCtrl.goalPhi - camCtrl.phi) * damping;
+      camCtrl.distance += (camCtrl.goalDistance - camCtrl.distance) * damping;
+      camCtrl.target.lerp(camCtrl.goalTarget, damping);
+
+      const camX = camCtrl.target.x + camCtrl.distance * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+      const camY = camCtrl.target.y + camCtrl.distance * Math.cos(camCtrl.phi);
+      const camZ = camCtrl.target.z + camCtrl.distance * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(camCtrl.target);
+
+      // Slow ambient drift & island bobbing (stopped in Low-Stimulation mode)
+      if (!state.lowStim) {
+        if (cloudGroup) cloudGroup.rotation.y = elapsed * 0.015;
+        if (starPoints) starPoints.rotation.y = elapsed * 0.006;
+      }
+
+      islandGroups.forEach((group, idx) => {
+        const id = group.userData.id;
+        const basePos = group.userData.basePos;
+
+        if (!state.lowStim) {
+          // Gentle, slow sinusoidal bobbing
+          group.position.y = basePos.y + Math.sin(elapsed * 0.9 + idx * 1.1) * 0.28;
+          group.userData.landmark.rotation.y = Math.sin(elapsed * 0.5 + idx) * 0.15;
+        } else {
+          group.position.y = basePos.y;
+          group.userData.landmark.rotation.y = 0;
+        }
+
+        // Soft highlight glow on hover, focus, or active selection (no flashing)
+        const isHighlighted = (state.activeIslandId === id || state.hoveredIslandId === id || state.focusedIslandId === id);
+        const targetHaloOpacity = isHighlighted ? (state.lowStim ? 0.5 : 0.72) : 0.0;
+        const currentOpacity = group.userData.haloMesh.material.opacity;
+        group.userData.haloMesh.material.opacity += (targetHaloOpacity - currentOpacity) * 0.15;
+      });
+
+      renderer.render(scene, camera);
+      updateFloatingLabels();
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    /* ==========================================================================
+       FLOATING LABELS & QUICK DOCK UI
+       ========================================================================== */
+    const labelButtons = {};
+
+    function buildLabelsAndDock() {
+      const labelsContainer = document.getElementById('labels-container');
+      const dock = document.querySelector('.bottom-dock');
+
+      ISLANDS_DATA.forEach(island => {
+        // 1. 3D floating label button (Tab-focusable, Enter to open)
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'island-label-btn';
+        btn.setAttribute('aria-label', `${island.label}, ${island.unit}: ${island.title}`);
+        btn.innerHTML = `
+          <span class="island-badge-dot" style="background: ${island.color};"></span>
+          <span>${island.label}</span>
+          <span class="island-label-sub">&bull; ${island.unit}</span>
+        `;
+
+        btn.addEventListener('click', () => selectIsland(island.id));
+        btn.addEventListener('focus', () => { state.focusedIslandId = island.id; });
+        btn.addEventListener('blur', () => {
+          if (state.focusedIslandId === island.id) state.focusedIslandId = null;
+        });
+        btn.addEventListener('mouseenter', () => { state.hoveredIslandId = island.id; });
+        btn.addEventListener('mouseleave', () => {
+          if (state.hoveredIslandId === island.id) state.hoveredIslandId = null;
+        });
+
+        labelsContainer.appendChild(btn);
+        labelButtons[island.id] = btn;
+
+        // 2. Bottom dock quick button
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'dock-pill';
+        pill.dataset.island = island.id;
+        pill.setAttribute('aria-label', `Jump to ${island.label}: ${island.title}`);
+        pill.innerHTML = `
+          <span class="island-badge-dot" style="background: ${island.color};"></span>
+          <span>${island.id}: ${island.unit}</span>
+        `;
+        pill.addEventListener('click', () => selectIsland(island.id));
+        dock.appendChild(pill);
+      });
+
+      document.getElementById('dock-overview').addEventListener('click', returnToOverview);
+    }
+
+    function updateFloatingLabels() {
+      if (state.skip3D || !camera) return;
+      const halfW = window.innerWidth / 2;
+      const halfH = window.innerHeight / 2;
+      const tempVec = new THREE.Vector3();
+
+      islandGroups.forEach(group => {
+        const id = group.userData.id;
+        const btn = labelButtons[id];
+        if (!btn) return;
+
+        tempVec.copy(group.position);
+        tempVec.y += 3.55; // Float cleanly above the island landmark
+        tempVec.project(camera);
+
+        // Hide label if behind camera
+        if (tempVec.z > 1) {
+          btn.style.display = 'none';
+          return;
+        }
+
+        const x = (tempVec.x * halfW) + halfW;
+        const y = -(tempVec.y * halfH) + halfH;
+
+        btn.style.display = 'inline-flex';
+        btn.style.left = `${x}px`;
+        btn.style.top = `${y}px`;
+      });
+    }
+
+    function updateActiveNavigationUI() {
+      const backBtn = document.getElementById('btn-back-overview');
+      backBtn.style.display = state.activeIslandId ? 'inline-flex' : 'none';
+
+      // Update floating label active states
+      Object.keys(labelButtons).forEach(id => {
+        labelButtons[id].classList.toggle('is-active', state.activeIslandId === id);
+      });
+
+      // Update bottom dock active states
+      document.querySelectorAll('.dock-pill').forEach(pill => {
+        const target = pill.dataset.island;
+        const isActive = (target === 'overview' && !state.activeIslandId) || (target === state.activeIslandId);
+        pill.classList.toggle('active', isActive);
+      });
+    }
+
+    /* ==========================================================================
+       SIDE PANEL & INTERACTIVE ACTIVITIES RENDERING (Islands A - F)
+       ========================================================================== */
+    function renderIslandPanel(islandId) {
+      const island = ISLANDS_DATA.find(item => item.id === islandId);
+      if (!island) return;
+
+      document.getElementById('panel-unit-tag').textContent = `${island.label} • ${island.unit}`;
+      document.getElementById('panel-landmark-tag').textContent = `Landmark: ${island.landmarkName}`;
+      document.getElementById('panel-title').textContent = island.title;
+      document.getElementById('panel-intro').textContent = island.intro;
+
+      // Populate exact lesson titles & plain-language 1-line descriptions
+      const lessonsList = document.getElementById('panel-lessons');
+      lessonsList.innerHTML = '';
+      island.lessons.forEach(lesson => {
+        const li = document.createElement('li');
+        li.className = 'lesson-card';
+        li.innerHTML = `
+          <div class="lesson-title">${lesson.title}</div>
+          <div class="lesson-desc">${lesson.desc}</div>
+        `;
+        lessonsList.appendChild(li);
+      });
+
+      // Populate interactive unit activity
+      const activityContainer = document.getElementById('panel-activity');
+      buildActivityWidget(island, activityContainer);
+
+      const panel = document.getElementById('island-panel');
+      panel.classList.add('open');
+      panel.setAttribute('aria-hidden', 'false');
+    }
+
+    function buildActivityWidget(island, container) {
+      container.innerHTML = `
+        <div class="activity-title">${island.activityTitle}</div>
+        <div class="activity-prompt">${island.activityPrompt}</div>
+        <div class="activity-content"></div>
+        <div class="activity-feedback" role="status" aria-live="polite"></div>
+      `;
+      const contentEl = container.querySelector('.activity-content');
+      const feedbackEl = container.querySelector('.activity-feedback');
+
+      function showFeedback(text, isGood = true) {
+        feedbackEl.textContent = text;
+        feedbackEl.className = `activity-feedback show ${isGood ? 'good' : 'info'}`;
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND A: Match the Tool to the Task
+      // ------------------------------------------------------------------------
+      if (island.activityType === 'match') {
+        const pairs = [
+          { id: 'tm', tool: 'Teachable Machine', task: 'Train a custom model in the browser with sample photos' },
+          { id: 'mp', tool: 'Google MediaPipe Tasks', task: 'Use ready-made perceptual AI building blocks' },
+          { id: 'ag', tool: 'Google Antigravity', task: 'Recognize objects in images and video streams' }
+        ];
+        let selectedTool = null;
+        let matchedCount = 0;
+
+        const grid = document.createElement('div');
+        grid.className = 'match-grid';
+        grid.innerHTML = `
+          <div class="match-col" id="col-tools"><span class="match-col-label">Tools</span></div>
+          <div class="match-col" id="col-tasks"><span class="match-col-label">Tasks</span></div>
+        `;
+        contentEl.appendChild(grid);
+
+        const colTools = grid.querySelector('#col-tools');
+        const colTasks = grid.querySelector('#col-tasks');
+
+        const toolBtns = {};
+        const taskBtns = {};
+
+        pairs.forEach(p => {
+          const tBtn = document.createElement('button');
+          tBtn.type = 'button';
+          tBtn.className = 'act-btn';
+          tBtn.textContent = p.tool;
+          tBtn.addEventListener('click', () => {
+            if (tBtn.classList.contains('matched')) return;
+            Object.values(toolBtns).forEach(b => b.classList.remove('selected'));
+            selectedTool = p.id;
+            tBtn.classList.add('selected');
+          });
+          toolBtns[p.id] = tBtn;
+          colTools.appendChild(tBtn);
+        });
+
+        // Shuffle tasks column order
+        [pairs[1], pairs[2], pairs[0]].forEach(p => {
+          const kBtn = document.createElement('button');
+          kBtn.type = 'button';
+          kBtn.className = 'act-btn';
+          kBtn.textContent = p.task;
+          kBtn.addEventListener('click', () => {
+            if (kBtn.classList.contains('matched')) return;
+            if (!selectedTool) {
+              showFeedback('Select a tool on the left first, then click its matching task.', false);
+              return;
+            }
+            if (selectedTool === p.id) {
+              toolBtns[p.id].classList.remove('selected');
+              toolBtns[p.id].classList.add('matched');
+              kBtn.classList.add('matched');
+              selectedTool = null;
+              matchedCount++;
+              if (matchedCount === pairs.length) {
+                showFeedback('Great job! You matched every perceptual AI tool to its project task.', true);
+              } else {
+                showFeedback('Correct match! Keep going with the remaining tools.', true);
+              }
+            } else {
+              showFeedback('Not quite that one—think about what each tool specializes in and try again!', false);
+            }
+          });
+          taskBtns[p.id] = kBtn;
+          colTasks.appendChild(kBtn);
+        });
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND B: "Which task would you use?" Scenarios
+      // ------------------------------------------------------------------------
+      else if (island.activityType === 'scenarios') {
+        const scenarios = [
+          {
+            q: 'Scenario 1: You are building a touch-free presentation slide controller triggered by a thumbs-up.',
+            options: ['Gesture Recognition', 'Image Segmentation', 'Face Detection'],
+            correct: 'Gesture Recognition',
+            explain: 'Spot on! MediaPipe Gesture Recognition identifies hand signs like thumbs-up or open palm.'
+          },
+          {
+            q: 'Scenario 2: You want to blur a messy bedroom behind a student during a live video call.',
+            options: ['Pose Landmark Detection', 'Image Segmentation', 'Face Landmark Detection'],
+            correct: 'Image Segmentation',
+            explain: 'Exactly! Image Segmentation separates the person in the foreground from the background.'
+          }
+        ];
+
+        scenarios.forEach(sc => {
+          const card = document.createElement('div');
+          card.className = 'scenario-card';
+          card.innerHTML = `<div class="scenario-q">${sc.q}</div><div class="scenario-opts"></div>`;
+          const optsWrap = card.querySelector('.scenario-opts');
+
+          sc.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'act-btn';
+            btn.textContent = opt;
+            btn.addEventListener('click', () => {
+              optsWrap.querySelectorAll('.act-btn').forEach(b => b.classList.remove('selected', 'matched'));
+              if (opt === sc.correct) {
+                btn.classList.add('matched');
+                showFeedback(sc.explain, true);
+              } else {
+                btn.classList.add('selected');
+                showFeedback(`"${opt}" is useful, but another MediaPipe task fits this scenario even better. Try again!`, false);
+              }
+            });
+            optsWrap.appendChild(btn);
+          });
+          contentEl.appendChild(card);
+        });
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND C: Put the Pipeline Steps in Order (Input -> Model -> Output)
+      // ------------------------------------------------------------------------
+      else if (island.activityType === 'pipeline') {
+        const correctSteps = [
+          { step: 1, role: '1. Input', text: 'Live webcam frame or user chat prompt' },
+          { step: 2, role: '2. Model', text: 'YOLO / Style Transfer / Gemini API processes data' },
+          { step: 3, role: '3. Output', text: 'Bounding boxes, stylized artwork, or chat reply' }
+        ];
+        let picked = [];
+
+        const slotsWrap = document.createElement('div');
+        slotsWrap.className = 'pipeline-slots';
+        correctSteps.forEach((s, idx) => {
+          const slot = document.createElement('div');
+          slot.className = 'pipeline-slot';
+          slot.innerHTML = `<div class="pipeline-slot-header">${s.role}</div><div class="slot-val" id="slot-${idx}">Empty</div>`;
+          slotsWrap.appendChild(slot);
+        });
+        contentEl.appendChild(slotsWrap);
+
+        const choicesWrap = document.createElement('div');
+        choicesWrap.style.display = 'flex';
+        choicesWrap.style.flexDirection = 'column';
+        choicesWrap.style.gap = '7px';
+
+        // Shuffled choices
+        [correctSteps[2], correctSteps[0], correctSteps[1]].forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'act-btn';
+          btn.textContent = item.text;
+          btn.addEventListener('click', () => {
+            if (picked.includes(item) || picked.length >= 3) return;
+            picked.push(item);
+            btn.classList.add('selected');
+            slotsWrap.querySelector(`#slot-${picked.length - 1}`).textContent = item.text;
+
+            if (picked.length === 3) {
+              const isCorrect = picked.every((p, i) => p.step === i + 1);
+              if (isCorrect) {
+                showFeedback('Perfect pipeline! Every AI app flows from Input → Model → Output.', true);
+              } else {
+                showFeedback('Almost! Remember: first capture Input, then run the Model, then display Output. Click Reset to try again.', false);
+              }
+            }
+          });
+          choicesWrap.appendChild(btn);
+        });
+        contentEl.appendChild(choicesWrap);
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'act-btn';
+        resetBtn.style.marginTop = '8px';
+        resetBtn.textContent = 'Reset Pipeline Order';
+        resetBtn.addEventListener('click', () => {
+          picked = [];
+          choicesWrap.querySelectorAll('.act-btn').forEach(b => b.classList.remove('selected'));
+          [0, 1, 2].forEach(i => { slotsWrap.querySelector(`#slot-${i}`).textContent = 'Empty'; });
+          feedbackEl.className = 'activity-feedback';
+        });
+        contentEl.appendChild(resetBtn);
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND D: Design Your Own Gemini Helper
+      // ------------------------------------------------------------------------
+      else if (island.activityType === 'helper') {
+        const goals = [
+          'Prepare an exam study guide from lecture slides',
+          'Draft and polish an interactive startup pitch deck',
+          'Weekly industry news briefing for a business project'
+        ];
+        const features = ['Notebook', 'Canvas', 'Skills', 'Connectors', 'Scheduled Tasks'];
+
+        const select = document.createElement('select');
+        select.className = 'helper-select';
+        select.setAttribute('aria-label', 'Choose your helper goal');
+        goals.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g;
+          opt.textContent = `Goal: ${g}`;
+          select.appendChild(opt);
+        });
+        contentEl.appendChild(select);
+
+        const checksWrap = document.createElement('div');
+        checksWrap.className = 'feature-checks';
+        features.forEach((feat, idx) => {
+          const label = document.createElement('label');
+          label.className = 'feature-chip';
+          label.innerHTML = `<input type="checkbox" value="${feat}" ${idx < 2 ? 'checked' : ''} /> <span>${feat}</span>`;
+          checksWrap.appendChild(label);
+        });
+        contentEl.appendChild(checksWrap);
+
+        function updateHelperSummary() {
+          const chosenGoal = select.value;
+          const ticked = Array.from(checksWrap.querySelectorAll('input:checked')).map(i => i.value);
+          if (ticked.length === 0) {
+            showFeedback('Tick at least one Gemini feature above to generate your helper summary.', false);
+            return;
+          }
+          showFeedback(
+            `Your custom Gemini Helper for "${chosenGoal}" combines ${ticked.join(' + ')}—a great multimodal workflow for Pforzheim projects!`,
+            true
+          );
+        }
+
+        select.addEventListener('change', updateHelperSummary);
+        checksWrap.addEventListener('change', updateHelperSummary);
+        updateHelperSummary();
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND E: Agent or Chatbot? Sorting + Reflection Prompt
+      // ------------------------------------------------------------------------
+      else if (island.activityType === 'agentSort') {
+        const cards = [
+          {
+            text: 'Answers a single question about marketing terms and waits for your next prompt.',
+            answer: 'Chatbot'
+          },
+          {
+            text: 'Triggers via n8n, researches 3 sources, formats a Canva slide, and saves the result.',
+            answer: 'AI Agent'
+          }
+        ];
+
+        cards.forEach(c => {
+          const box = document.createElement('div');
+          box.className = 'scenario-card';
+          box.innerHTML = `<div class="scenario-q">"${c.text}"</div><div class="scenario-opts"></div>`;
+          const opts = box.querySelector('.scenario-opts');
+
+          ['Chatbot', 'AI Agent'].forEach(choice => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'act-btn';
+            btn.textContent = choice;
+            btn.addEventListener('click', () => {
+              opts.querySelectorAll('.act-btn').forEach(b => b.classList.remove('selected', 'matched'));
+              if (choice === c.answer) {
+                btn.classList.add('matched');
+                showFeedback(`Correct! That behavior describes a ${c.answer}.`, true);
+              } else {
+                btn.classList.add('selected');
+                showFeedback('Think about whether it only replies in one turn (Chatbot) or executes a multi-step tool workflow (AI Agent).', false);
+              }
+            });
+            opts.appendChild(btn);
+          });
+          contentEl.appendChild(box);
+        });
+
+        const reflWrap = document.createElement('div');
+        reflWrap.style.marginTop = '10px';
+        reflWrap.innerHTML = `
+          <label style="font-size: 0.85rem; font-weight: 700; display: block;">
+            Reflection: What task would you hand to an agent?
+          </label>
+          <textarea class="reflection-input" rows="2" placeholder="e.g., Summarize new research PDFs every Monday and add key points to my study notes..."></textarea>
+          <button type="button" class="act-btn" style="margin-top: 6px;">Save Reflection</button>
+        `;
+        const saveBtn = reflWrap.querySelector('button');
+        const textarea = reflWrap.querySelector('textarea');
+        saveBtn.addEventListener('click', () => {
+          const val = textarea.value.trim();
+          if (!val) {
+            showFeedback('Write a short task idea above first!', false);
+          } else {
+            showFeedback(`Saved! Delegating "${val}" is a great candidate for an automated agent workflow.`, true);
+          }
+        });
+        contentEl.appendChild(reflWrap);
+      }
+
+      // ------------------------------------------------------------------------
+      // ISLAND F: Tool Explorer Card Flip (Neutral, generic class exploration)
+      // ------------------------------------------------------------------------
+      else if (island.activityType === 'explorer') {
+        const tools = [
+          { name: '6.1 Meta Muse', note: 'Explore in class: test creative prompts and compare outputs.' },
+          { name: '6.2 Manus Cue!', note: 'Explore in class: observe task flow and user interface design.' },
+          { name: '6.3 Hark Pro', note: 'Explore in class: try interactive scenarios with classmates.' },
+          { name: '6.4 OpenAI Dots', note: 'Explore in class: discuss how it connects steps in a project.' },
+          { name: '6.5 Grok Bot', note: 'Explore in class: compare tone and reasoning on sample prompts.' },
+          { name: '6.6 Claude Duet', note: 'Explore in class: experiment with collaborative drafting.' }
+        ];
+        const pickedTools = new Set();
+
+        const grid = document.createElement('div');
+        grid.className = 'tool-cards-grid';
+
+        tools.forEach(t => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'tool-flip-card';
+          card.innerHTML = `
+            <div class="tool-flip-name"><span>${t.name}</span><span>&#8635;</span></div>
+            <div class="tool-flip-note">Click to flip &amp; select for comparison</div>
+          `;
+          card.addEventListener('click', () => {
+            const noteEl = card.querySelector('.tool-flip-note');
+            if (pickedTools.has(t.name)) {
+              pickedTools.delete(t.name);
+              card.classList.remove('picked');
+              noteEl.textContent = 'Click to flip & select for comparison';
+            } else {
+              if (pickedTools.size >= 2) {
+                showFeedback('You already picked two tools to compare. Click one to unselect it first.', false);
+                return;
+              }
+              pickedTools.add(t.name);
+              card.classList.add('picked');
+              noteEl.textContent = t.note;
+            }
+          });
+          grid.appendChild(card);
+        });
+        contentEl.appendChild(grid);
+
+        const compareBox = document.createElement('div');
+        compareBox.innerHTML = `
+          <label style="font-size: 0.85rem; font-weight: 700; display: block;">
+            Write one sentence on what you would try first with your two chosen tools:
+          </label>
+          <input type="text" class="reflection-input" placeholder="e.g., I would give both tools the same study prompt in class and compare their clarity." />
+          <button type="button" class="act-btn" style="margin-top: 7px;">Share Exploration Plan</button>
+        `;
+        const btn = compareBox.querySelector('button');
+        const input = compareBox.querySelector('input');
+        btn.addEventListener('click', () => {
+          if (pickedTools.size < 2) {
+            showFeedback('Pick any two tool cards above to compare first!', false);
+            return;
+          }
+          if (!input.value.trim()) {
+            showFeedback('Write one short sentence on what you would try first.', false);
+            return;
+          }
+          const pair = Array.from(pickedTools).join(' & ');
+          showFeedback(`Awesome plan for comparing ${pair} in class: "${input.value.trim()}"`, true);
+        });
+        contentEl.appendChild(compareBox);
+      }
+    }
+
+    /* ==========================================================================
+       LOW-STIMULATION MODE & ACCESSIBLE TEXT-ONLY DIRECTORY ("Skip 3D View")
+       ========================================================================== */
+    function toggleLowStim(forceVal) {
+      state.lowStim = typeof forceVal === 'boolean' ? forceVal : !state.lowStim;
+      sessionStorage.setItem('pf_low_stim', String(state.lowStim));
+
+      if (state.lowStim && state.musicOn) {
+        stopAmbientMusic();
+      }
+      applyLowStimUI();
+      updateBackdropForLowStim();
+    }
+
+    function applyLowStimUI() {
+      document.body.classList.toggle('low-stim', state.lowStim);
+      const btn = document.getElementById('btn-low-stim');
+      btn.setAttribute('aria-pressed', state.lowStim ? 'true' : 'false');
+      updateMusicUI();
+    }
+
+    function updateBackdropForLowStim() {
+      if (!scene) return;
+      if (cloudGroup) cloudGroup.visible = !state.lowStim;
+      if (starPoints) starPoints.visible = !state.lowStim;
+
+      islandGroups.forEach(group => {
+        const data = group.userData.data;
+        group.userData.topMesh.material.color.set(
+          state.lowStim ? data.lowStimColor : data.color
+        );
+      });
+    }
+
+    function toggleSkip3D(forceVal) {
+      state.skip3D = typeof forceVal === 'boolean' ? forceVal : !state.skip3D;
+      const overlay = document.getElementById('text-view-overlay');
+      const btn = document.getElementById('btn-skip-3d');
+      const label = document.getElementById('skip-3d-label');
+
+      overlay.classList.toggle('open', state.skip3D);
+      btn.setAttribute('aria-pressed', state.skip3D ? 'true' : 'false');
+      label.textContent = state.skip3D ? 'Show 3D view' : 'Skip 3D view';
+    }
+
+    function buildTextOnlyDirectory() {
+      const grid = document.getElementById('text-islands-grid');
+      grid.innerHTML = '';
+
+      ISLANDS_DATA.forEach(island => {
+        const card = document.createElement('article');
+        card.className = 'text-island-card';
+
+        const lessonsHtml = island.lessons.map(l => `
+          <li class="lesson-card">
+            <div class="lesson-title">${l.title}</div>
+            <div class="lesson-desc">${l.desc}</div>
+          </li>
+        `).join('');
+
+        card.innerHTML = `
+          <div>
+            <div class="panel-badge-row">
+              <span class="panel-unit-tag">${island.label} &bull; ${island.unit}</span>
+              <span class="panel-landmark-tag">Landmark: ${island.landmarkName}</span>
+            </div>
+            <h3 class="panel-title">${island.title}</h3>
+          </div>
+          <p class="panel-intro">${island.intro}</p>
+          <div>
+            <h4 class="section-heading">&#128218; Unit Lessons</h4>
+            <ul class="lessons-list">${lessonsHtml}</ul>
+          </div>
+          <div class="activity-box text-activity-mount"></div>
+        `;
+
+        buildActivityWidget(island, card.querySelector('.text-activity-mount'));
+        grid.appendChild(card);
+      });
+    }
+
+    function dismissHint() {
+      document.getElementById('how-to-hint').classList.add('hidden');
+    }
+
+    /* ==========================================================================
+       INITIALIZATION & EVENT LISTENERS
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      initPreferences();
+      buildLabelsAndDock();
+      buildTextOnlyDirectory();
+      initThreeScene();
+
+      // Header buttons
+      document.getElementById('btn-back-overview').addEventListener('click', returnToOverview);
+      document.getElementById('btn-panel-close').addEventListener('click', returnToOverview);
+      document.getElementById('btn-close-hint').addEventListener('click', dismissHint);
+
+      document.getElementById('btn-low-stim').addEventListener('click', () => toggleLowStim());
+      document.getElementById('btn-skip-3d').addEventListener('click', () => toggleSkip3D());
+      document.getElementById('btn-return-3d').addEventListener('click', () => toggleSkip3D(false));
+
+      // Music toggle & volume slider
+      document.getElementById('btn-music-toggle').addEventListener('click', () => {
+        if (state.musicOn) {
+          stopAmbientMusic();
+        } else {
+          startAmbientMusic();
+        }
+      });
+
+      document.getElementById('music-volume').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) / 100;
+        setMusicVolume(val);
+      });
+
+      // Global keyboard support (Esc closes open island panel and returns to overview)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.skip3D && state.webglSupported) {
+            toggleSkip3D(false);
+          } else if (state.activeIslandId) {
+            returnToOverview();
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
